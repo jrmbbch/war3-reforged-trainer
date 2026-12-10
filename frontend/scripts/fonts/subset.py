@@ -28,6 +28,9 @@ MANIFEST = OUT / "subset.json"
 
 WEIGHTS = {600: "SourceHanSerifCN-SemiBold.otf", 900: "SourceHanSerifCN-Heavy.otf"}
 EXTRA = "，。：；！？（）“”‘’—–−·、…《》「」『』【】０１２３４５６７８９×÷±°"
+# French, including backend messages that are not in the frontend source: accented letters,
+# guillemets and the no-break spaces placed before « : ; ! ? ».
+EXTRA += "àâäçéèêëîïôöùûüÿœæÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸŒÆ«»  "
 SOURCE_SUFFIXES = {".ts", ".tsx", ".css"}
 # Development-only sources (the mock bridge) never reach the desktop app.
 DEV = SRC / "app" / "dev"

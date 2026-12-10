@@ -137,6 +137,11 @@ def format_bundle_outcome(label, results, language='zh'):
     total = sum(result[1] for result in results)
     codes = ', '.join(dict.fromkeys(f.rawcode.to_bytes(4, 'big').decode('ascii', 'replace') for f in failures))
     paths = tuple(dict.fromkeys(result.log_path for result in results if getattr(result, 'log_path', '')))
+    if language == 'fr':
+        name = {'全被动': 'Tous les passifs', '全光环': 'Toutes les auras'}.get(label, label)
+        text = (f'{name}\u00a0: {total-len(failures)}/{total} compétences vérifiées\u00a0; {len(failures)} ignorées\u00a0; '
+                f'{changed} modifications confirmées. Ignorées\u00a0: {codes}.')
+        return text + (f' Détails\u00a0: {paths[-1]}' if paths else '')
     if language == 'en':
         name = {'全被动': 'All passives', '全光环': 'All auras'}.get(label, label)
         text = f'{name}: verified {total-len(failures)}/{total} skills; skipped {len(failures)}; confirmed changes {changed}. Skipped: {codes}.'

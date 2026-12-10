@@ -24,6 +24,7 @@ from war3_artifact_plan import (
 )
 from war3_id_catalog import CATALOG_COUNTS, search_id_entries, upgrade_max_level
 from war3_field_labels import ability_field_search_text, item_field_search_text
+from war3_ui_i18n import SUPPORTED_UI_LANGUAGES, localize_english, ui_text_choice, ui_translations
 from war3_new_equipment_catalog import EQUIPMENT
 
 
@@ -248,11 +249,12 @@ class DesktopBridgeApi:
             active_entry=='extension_equipment_action' and operation.startswith(('save_','restore_'))
         )):
             name = action_title
-        title=getattr(exc,'user_title',None) or (f'Could not {name[0].lower()+name[1:]}' if language=='en' else f'{name}未完成')
+        title=getattr(exc,'user_title',None) or (f'{name}\u00a0: opération non terminée' if language=='fr' else
+            f'Could not {name[0].lower()+name[1:]}' if language=='en' else f'{name}未完成')
         if operation.startswith('elephant:hotkey:'):
             spec = self.port.value('hotkey_specs_by_name').get(operation.rsplit(':',1)[-1])
             if spec and not getattr(exc,'user_title',None):
-                title = ('Hotkey action did not complete' if language=='en' else '快捷键操作未完成') + f' · {spec.label}'
+                title = ui_text_choice(language, '快捷键操作未完成', 'Hotkey action did not complete') + f' · {spec.label}'
         message=format_error(exc,language,diagnosis=diagnosis)
         notice=self.port.publish_error(message,title=title,log_path=path or '',details=getattr(exc,'user_details',None),
             diagnosis={**diagnosis,'logSaveFailed':bool(getattr(exc,'log_write_error',None) and not path)},
@@ -346,8 +348,9 @@ class DesktopBridgeApi:
         import re
         if re.search(r'\{\s*["\']|engine24268=|Traceback',text):
             text=re.split(r'\{\s*["\']|engine24268=|Traceback',text,maxsplit=1)[0].strip(' ;；:：,，\n')
-            return text[:180] or ('Operation finished; details are in the log.' if self.port.value('ui_language')['code']=='en' else '操作已结束，详细记录见日志。')
-        return text
+            return text[:180] or ui_text_choice(self.port.value('ui_language')['code'],
+                '操作已结束，详细记录见日志。', 'Operation finished; details are in the log.')
+        return localize_english(text, self.port.value('ui_language')['code'])
 
     def connect_process(self, pid: int | None = None) -> dict[str, Any]:
         if pid is not None:
@@ -390,7 +393,7 @@ class DesktopBridgeApi:
         return {"success": True, "enabled": enabled, "status": self.port.value('elephant_hotkey_status').get()}
 
     def set_ui_language(self, lang: str, remember: bool = True) -> dict[str, Any]:
-        if lang in ("zh", "en"):
+        if lang in SUPPORTED_UI_LANGUAGES:
             if remember:
                 self.app.save_ui_preferences(language=lang)
             self.port.value("ui_language")["code"] = lang
@@ -399,9 +402,8 @@ class DesktopBridgeApi:
             if self.port.window and hasattr(self.port.window,'set_title'):
                 from war3_metadata import trainer_window_title
                 self.port.window.set_title(trainer_window_title(lang))
-            from war3_ui_i18n import _EN_TRANSLATIONS
-            return {"success": True, "language": lang, 'translations': _EN_TRANSLATIONS}
-        raise ValueError('所选语言不受支持，请选择简体中文或英语。')
+            return {"success": True, "language": lang, 'translations': ui_translations(lang)}
+        raise ValueError('所选语言不受支持，请选择简体中文、英语或法语。')
 
     # =========================================================================
     # 2. Player Resources
@@ -1379,9 +1381,9 @@ class DesktopBridgeApi:
         # Limit matches to 200 for fast serialization
         rows = [
             {"rawcode": row.rawcode, "name_zh": row.name_zh, "name_en": row.name_en,
-             "category": row.category_en if self.port.value('ui_language')['code']=='en' else row.category_zh,
-             "description": (row.description_en or row.description_zh) if self.port.value('ui_language')['code']=='en' else (row.description_zh or row.description_en),
-             "descriptionSource": 'Warcraft III 3.0.1.24371 base game data' if self.port.value('ui_language')['code']=='en' else row.description_source,
+             "category": row.category_en if self.port.value('ui_language')['code']!='zh' else row.category_zh,
+             "description": (row.description_en or row.description_zh) if self.port.value('ui_language')['code']!='zh' else (row.description_zh or row.description_en),
+             "descriptionSource": ui_text_choice(self.port.value('ui_language')['code'], row.description_source, 'Warcraft III 3.0.1.24371 base game data'),
              "descriptionPartial": row.description_partial,
              **({"maxLevel": upgrade_max_level(row)} if kind == "upgrade" else {})}
             for row in matches[:200]

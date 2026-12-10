@@ -8,7 +8,7 @@ import { unitLockId, useLocks } from '../../state/locks'
 import { num } from '../../state/resources'
 import { useSystem } from '../../state/system'
 import { rawcodeOf, useUnit } from '../../state/unit'
-import { useT } from '../../i18n'
+import { pickName, useT } from '../../i18n'
 import { FieldTable, type FieldRow } from '../common/FieldTable'
 import { Status, usePending } from '../common/Layout'
 import s from './UnitPage.module.css'
@@ -182,7 +182,7 @@ function Dossier({ unit, connected, pending, writeCore }: {
 
   return (
     <div className={s.identity}>
-      <h2 className={s.name}>{has ? ((language === 'en' ? name?.en : name?.zh) || name?.zh || code) : t('未读取单位')}</h2>
+      <h2 className={s.name}>{has ? (pickName(name, language) || code) : t('未读取单位')}</h2>
       <div className={s.meta}>
         {code && <RawcodePlate code={code} />}
         {unit?.identity && <span className={s.identityText} title={unit.identity}>{unit.identity}</span>}

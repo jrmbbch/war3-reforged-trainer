@@ -97,10 +97,10 @@ class SaveExtractionTab(ttk.Frame):
 
     def _say(self, zh, en):
         self._message = (zh, en)
-        self.status.set(self._message[1 if self.get_language() == 'en' else 0])
+        self.status.set(self._message[1 if self.get_language() != 'zh' else 0])
 
     def refresh_language(self):
-        self.status.set(self._message[1 if self.get_language() == 'en' else 0])
+        self.status.set(self._message[1 if self.get_language() != 'zh' else 0])
         for i, row in enumerate(self.rows):
             if self.tree.exists(str(i)):
                 self.tree.item(str(i), values=(self._kind(row), row.command or row.code, row.source))
@@ -252,7 +252,7 @@ class SaveExtractionTab(ttk.Frame):
         row = self.selected()
         if row is None:
             return
-        if self.get_language() == 'en':
+        if self.get_language() != 'zh':
             text = 'A raw fragment is not a complete load command. The map decides how to combine it.' if row.kind == 'fragment' else 'Candidate read successfully; validity, player binding and recency must be checked by the original map.'
             self.detail.set(f'{row.command or row.code}\nSource: {row.source}\n{text}')
         else:

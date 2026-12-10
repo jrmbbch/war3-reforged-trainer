@@ -1,3 +1,6 @@
+/** Interface language: Chinese (the source text), English or French. */
+export type UiLanguage = 'zh' | 'en' | 'fr';
+
 export interface SystemStatus {
   appVersion: string;
   edition: string;
@@ -9,7 +12,7 @@ export interface SystemStatus {
   bridgeProfile: number;
   hotkeysEnabled: boolean;
   statusMessage: string;
-  language: 'zh' | 'en';
+  language: UiLanguage;
 }
 
 export interface ResourceGroup {

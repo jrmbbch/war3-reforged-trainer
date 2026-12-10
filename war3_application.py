@@ -1066,7 +1066,7 @@ class TrainerApplication:
             return ''
         details = []
         seen = set()
-        english = self.view.value('ui_language')['code'] == 'en'
+        english = self.view.value('ui_language')['code'] != 'zh'
         for issue in issues:
             code = issue['code']
             key = (code, issue['requested_level'], issue['actual_level'], issue['reason'])
@@ -1502,7 +1502,7 @@ class TrainerApplication:
         failure = RuntimeError(summary)
         failure.user_details = [
             dict(scope=f'目标 {index}', file=format_rawcode(row.rawcode),
-                 message=row.reason_en if language=='en' else row.reason)
+                 message=row.reason_en if language!='zh' else row.reason)
             for index,result in enumerate(results,1) for row in getattr(result,'failures',())
         ]
         failure.diagnostic_log_path=next((result.log_path for result in results if getattr(result,'log_path','')),'')
@@ -1732,7 +1732,7 @@ class TrainerApplication:
         except NameError:
             pass
         if talent_warning:
-            english=self.view.value('ui_language')['code']=='en'
+            english=self.view.value('ui_language')['code']!='zh'
             self.view.value('root').after(0,self.view.value('messagebox').showwarning,
                 'Talent state could not be refreshed' if english else '天赋状态未能刷新',
                 ('The inventory lists are displayed. Completed equipment operations are retained.\n\n' if english else
@@ -1875,7 +1875,7 @@ class TrainerApplication:
         if with_backpack:
             count = snapshot['loadout_saved_backpack_count']
             message = (f'Saved equipment and {count} backpack items in “{name or names[-1]}”'
-                       if self.view.value('ui_language')['code'] == 'en' else
+                       if self.view.value('ui_language')['code'] != 'zh' else
                        f'已保存“{name or names[-1]}”的套装及背包物品 {count} 件')
             return message + talent_suffix
         return f'已保存套装“{name or (names[-1] if names else '')}”，共 {len(names)} 套'+talent_suffix
@@ -1887,8 +1887,8 @@ class TrainerApplication:
         if summary:snapshot['loadout_talent_summary']=summary
         if notice:
             self.view.value('root').after(0,self.view.value('messagebox').showwarning,
-                'Loadout completed with skipped talents' if language=='en' else '套装处理完成，部分天赋已跳过',notice)
-        return ('; ' if language=='en' else '；')+summary if summary else ''
+                'Loadout completed with skipped talents' if language!='zh' else '套装处理完成，部分天赋已跳过',notice)
+        return ('; ' if language!='zh' else '；')+summary if summary else ''
 
     def extension_restore_loadout(self, *, with_backpack: bool = False) -> str:
         name = self.view.value('extension_loadout_choice').get().strip()
@@ -1927,7 +1927,7 @@ class TrainerApplication:
         batch = snapshot.get('loadout_batch')
         reports = (batch.get('backpacks', ()) if batch is not None else
                    ((snapshot['target_unit'], snapshot['loadout_backpack']),))
-        english = self.view.value('ui_language')['code'] == 'en'
+        english = self.view.value('ui_language')['code'] != 'zh'
         restored = sum(report['restored'] for _, report in reports)
         present = sum(report['present'] for _, report in reports)
         skipped = sum(len(report['skipped']) for _, report in reports)
@@ -1996,7 +1996,7 @@ class TrainerApplication:
             'No backpack saved for this hero': '方案里没有这个英雄的背包记录',
             'No unique matching saved hero': '没有匹配的方案，或同类英雄有多份方案',
         }
-        english = self.view.value('ui_language')['code'] == 'en'
+        english = self.view.value('ui_language')['code'] != 'zh'
         details = tuple(dict.fromkeys(reason if english else reasons.get(reason, reason) for _, reason in skipped))
         summary = ('. Skipped: ' + ', '.join(details)) if english else ('；跳过原因：' + '、'.join(details))
         if not batch.get('saved') and not batch.get('restored') and not batch.get('failures'):
@@ -2135,13 +2135,13 @@ class TrainerApplication:
             def confirm() -> None:
                 if self.view.value('state').get('closing'):
                     return
-                prompt = f'永久销毁物品 {code}？物品及其效果将被移除，不能撤销。' if self.view.value('ui_language')['code'] != 'en' else f'Permanently destroy item {code}? The item and its effects will be removed. This cannot be undone.'
+                prompt = f'永久销毁物品 {code}？物品及其效果将被移除，不能撤销。' if self.view.value('ui_language')['code'] == 'zh' else f'Permanently destroy item {code}? The item and its effects will be removed. This cannot be undone.'
                 if self.view.value('messagebox').askyesno(self.view.value('ui_text')('确认销毁'), prompt, parent=self.view.value('root')):
 
                     def execute() -> str:
                         snapshot = target.destroy_extension_item_24268(area, slot, expected=expected)
                         self.view.value('root').after(0, self.populate_extension_snapshot, snapshot)
-                        return f'已销毁 {code}，物品对象及槽位引用已验证清理' if self.view.value('ui_language')['code'] != 'en' else f'Destroyed {code}; object retirement and inventory cleanup were verified'
+                        return f'已销毁 {code}，物品对象及槽位引用已验证清理' if self.view.value('ui_language')['code'] == 'zh' else f'Destroyed {code}; object retirement and inventory cleanup were verified'
                     self.call_async(execute, operation_key='extension_destroy')
             self.view.value('root').after(0, confirm)
             return self.view.value('ui_text')('等待确认销毁')

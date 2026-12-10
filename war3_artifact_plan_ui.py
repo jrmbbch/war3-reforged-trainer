@@ -77,7 +77,7 @@ class ArtifactPlanPanel(ttk.Frame):
         self.refresh_status()
 
     def refresh_status(self):
-        english = self.get_language() == 'en'
+        english = self.get_language() != 'zh'
         error = self.settings.error or self.settings.load_error
         if error is not None:
             text = error.message('en' if english else 'zh')
@@ -111,14 +111,14 @@ class ArtifactPlanPanel(ttk.Frame):
             plan = self.settings.snapshot()
         except ArtifactPlanError as exc:
             self.refresh_status()
-            english = self.get_language() == 'en'
+            english = self.get_language() != 'zh'
             messagebox.showerror('Item plan' if english else '装备方案', exc.message('en' if english else 'zh'), parent=self)
             return
         # Captured on the GUI thread; later edits do not alter a queued request.
         self.on_apply(plan)
 
     def refresh_language(self):
-        english = self.get_language() == 'en'
+        english = self.get_language() != 'zh'
         for widget, zh, en in self._texts:
             widget.configure(text=en if english else zh)
         for index, label in enumerate(self.slot_labels, 1):

@@ -6,6 +6,7 @@ from zipfile import BadZipFile
 
 from war3_artifact_plan import ArtifactPlanError
 from war3_native_error_messages import NATIVE_REASONS
+from war3_ui_i18n import localize_english, ui_text_choice
 
 
 _OPERATION_GROUPS = (
@@ -86,7 +87,7 @@ _GENERIC_MESSAGES = frozenset((
 
 
 def operation_name(operation, language='zh'):
-    return _OPERATIONS.get(operation, ('执行修改器操作', 'Run trainer action'))[language == 'en']
+    return ui_text_choice(language, *_OPERATIONS.get(operation, ('执行修改器操作', 'Run trainer action')))
 
 
 class CompletedWithWarning(RuntimeError):
@@ -199,6 +200,8 @@ def summarize_skips(snapshot, language='zh'):
     codes=tuple(dict.fromkeys(int(e['rawcode']).to_bytes(4,'big').decode('ascii','replace') for e in entries))
     shown=', '.join(codes[:5])
     if len(codes)>5:shown+=' ...'
+    if language=='fr':
+        return f'\u00a0; objets anciens protégés ignorés\u00a0: {shown}'
     return (f'; skipped protected legacy items: {shown}' if language=='en' else
             f'；已跳过不可丢弃的旧式物品：{shown}，其余操作可继续')
 
@@ -352,11 +355,26 @@ def _fallback_reason(chain, operation, report):
 
 
 def describe_error(exc, language='zh', *, operation=''):
-    """Use recorded evidence, never treat a generic WinError as a root cause."""
+    """Use recorded evidence, never treat a generic WinError as a root cause.
+
+    French takes the English explanation and replaces each sentence that has a French
+    version; a sentence built from runtime values without one stays in English.
+    """
+    diagnosis=_describe_error(exc,language,operation=operation)
+    if language=='fr':
+        diagnosis={**diagnosis,'reason':localize_english(diagnosis['reason'],language),
+                   'recovery':localize_english(diagnosis['recovery'],language)}
+    return diagnosis
+
+
+def _describe_error(exc, language='zh', *, operation=''):
     chain=list(_chain(exc))
     if isinstance(exc, CompletedWithWarning):
         cause = describe_error(exc.__cause__, language, operation=operation)
-        if language == 'en':
+        if language == 'fr':
+            reason = 'La valeur a été écrite et vérifiée. L’actualisation de la liste qui a suivi a échoué. ' + cause['reason']
+            recovery = 'Relisez la liste pour voir la nouvelle valeur.'
+        elif language == 'en':
             reason = 'The value was written and verified. The subsequent list refresh failed. ' + cause['reason']
             recovery = 'Read the list again to see the new value.'
         else:
@@ -577,7 +595,7 @@ def describe_error(exc, language='zh', *, operation=''):
     elif (business or native_status).get('cleanup')==0 and dispatch.get('cleanup_verified'):
         suffix=('执行通道已清理；这不代表功能已成功。','The execution channel was cleaned up; this does not confirm game success.')
     else:suffix=('','')
-    index=1 if language=='en' else 0
+    index=0 if language=='zh' else 1
     return dict(category=category,operation=operation,reason=reason[index],
                 reason_confirmed=confirmed,recovery=suffix[index],business_error=code)
 
@@ -587,7 +605,7 @@ def format_error(exc, language='zh', *, operation='', diagnosis=None):
     if diagnosis['recovery']:lines.append(diagnosis['recovery'])
     path=next((entry.diagnostic_log_path for entry in _chain(exc) if getattr(entry,'diagnostic_log_path',None)),None)
     if path:
-        lines.append(('Diagnostic log: ' if language=='en' else '诊断日志：')+str(path))
+        lines.append(ui_text_choice(language,'诊断日志：','Diagnostic log: ')+str(path))
     elif getattr(exc,'log_write_error',None):
-        lines.append('The diagnostic log could not be saved.' if language=='en' else '诊断日志未能保存，请检查日志目录。')
+        lines.append(ui_text_choice(language,'诊断日志未能保存，请检查日志目录。','The diagnostic log could not be saved.'))
     return '\n\n'.join(lines)

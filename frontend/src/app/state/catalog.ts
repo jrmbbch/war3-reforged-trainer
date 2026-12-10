@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import { api } from '../../lib/api'
+import { pickName } from '../i18n'
 import { useSystem } from './system'
 
 type Kind = 'item' | 'ability' | 'unit' | 'upgrade'
@@ -33,7 +34,7 @@ export function useCatalogName(kind: Kind, code: string | null | undefined): str
   const name = useCatalogNames(st => (isCode(code) ? st.names[`${kind}:${code}`] : null))
   const language = useSystem(st => st.status.language)
   useEffect(() => { if (isCode(code)) useCatalogNames.getState().lookup(kind, code) }, [kind, code])
-  return (language === 'en' ? name?.en : name?.zh) || name?.zh || null
+  return pickName(name, language) || null
 }
 
 /** Names for many rawcodes at once (inventory grids); unknown codes map to undefined. */
@@ -47,7 +48,7 @@ export function useCatalogNameMap(kind: Kind, codes: string[]): Record<string, s
   const out: Record<string, string | undefined> = {}
   for (const code of codes) {
     const name = names[`${kind}:${code}`]
-    out[code] = (language === 'en' ? name?.en : name?.zh) || name?.zh || undefined
+    out[code] = pickName(name, language)
   }
   return out
 }

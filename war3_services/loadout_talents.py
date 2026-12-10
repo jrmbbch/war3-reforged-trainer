@@ -360,11 +360,13 @@ def result_messages(snapshot,language='zh'):
     if not reports and snapshot.get('loadout_talents') is not None:
         reports=((snapshot.get('target_unit',0),snapshot['loadout_talents']),)
     if not reports:return '',''
-    english=language=='en'
+    english=language!='zh'
     done=sum(r.get('succeeded',0) for _,r in reports);already=sum(r.get('already',0) for _,r in reports)
     issues=[(unit,r,entry) for unit,r in reports for entry in r.get('skipped',())]
     saving=all(r.get('operation')=='save' for _,r in reports)
     available=any(r.get('status') not in ('not_present','not_saved') for _,r in reports)
+    if language=='fr':
+        return _french_result_messages(reports,done,already,issues,saving,available)
     if not available:
         return (('No talents in this plan; save it again to include the current talents.' if english else
                  '方案未含天赋；重新保存可带上当前天赋。') if not saving else ''),''
@@ -386,4 +388,26 @@ def result_messages(snapshot,language='zh'):
     paths=tuple(dict.fromkeys(r.get('operation_trace',{}).get('log_path') for _,r in reports
                              if r.get('operation_trace',{}).get('log_path')))
     if paths:lines.append(('Detailed log: ' if english else '详细日志：')+paths[0])
+    return summary,'\n\n'.join(lines)
+
+
+def _french_result_messages(reports,done,already,issues,saving,available):
+    from war3_ui_i18n import localize_english
+    if not available:
+        return ('Ce plan ne contient aucun talent\u00a0; enregistrez-le de nouveau pour inclure les talents actuels.'
+                if not saving else ''),''
+    summary=(f'Talents enregistrés\u00a0: {done}\u00a0; étapes ignorées\u00a0: {len(issues)}.' if saving else
+             f'Talents restaurés\u00a0: {done}\u00a0; déjà présents\u00a0: {already}\u00a0; étapes ignorées\u00a0: {len(issues)}.')
+    if not issues:return summary,''
+    lines=['Les plans d’équipement ont été enregistrés\u00a0; les talents indisponibles ont été ignorés.' if saving else
+           'Les opérations d’équipement terminées sont conservées. Les étapes de talent suivantes ont été ignorées.']
+    for unit,report,entry in issues:
+        tier=entry.get('tier',-1);code=entry.get('rawcode','')
+        prefix=f'Héros {unit}'
+        if tier>=0:prefix+=f', rang {tier+1}'
+        if code:prefix+=' '+code
+        lines.append(prefix+'\u00a0: '+localize_english(entry.get('reason_en',entry['reason']),'fr'))
+    paths=tuple(dict.fromkeys(r.get('operation_trace',{}).get('log_path') for _,r in reports
+                             if r.get('operation_trace',{}).get('log_path')))
+    if paths:lines.append('Journal détaillé\u00a0: '+paths[0])
     return summary,'\n\n'.join(lines)

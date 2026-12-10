@@ -8,7 +8,7 @@ import locale
 import sys
 
 
-SUPPORTED_UI_LANGUAGES = ("zh", "en")
+SUPPORTED_UI_LANGUAGES = ("zh", "en", "fr")
 
 
 def detect_ui_language(locale_name: str | None = None) -> str:
@@ -31,7 +31,12 @@ def detect_ui_language(locale_name: str | None = None) -> str:
         except (ValueError, TypeError):
             locale_name = None
     normalized = (locale_name or "").replace("_", "-").lower()
-    return "zh" if normalized.startswith("zh") else "en"
+    if normalized.startswith("zh"):
+        return "zh"
+    # Windows names French locales fr-FR, fr-CA…; the C runtime may report French_France.
+    if normalized.startswith("fr"):
+        return "fr"
+    return "en"
 
 
 _EN_TRANSLATIONS = {
@@ -1907,12 +1912,12 @@ _EN_TRANSLATIONS.update({
         'Write the unit type ID separately, then read the unit again before editing other fields.',
 })
 
-def _talent_tree_names() -> dict[str, str]:
-    """English labels of the official talent trees and backpacks, from the game's own hero names."""
+def _talent_tree_names(language: str = "en") -> dict[str, str]:
+    """Labels of the official talent trees and backpacks in English or French, from the game's own hero names."""
     from war3_3_catalog_translations import TALENT_TREES
     from war3_3_extension_catalog import OFFICIAL_BACKPACKS, TALENT_CONTROLLERS
 
-    english = TALENT_TREES["en"]
+    english = TALENT_TREES[language]
     names = {name: english[code] for code, (name, _tiers) in TALENT_CONTROLLERS.items() if code in english}
     # Backpack choices read "<hero> (<item code>)" and are matched whole by the frontend.
     names.update({f"{name} ({item})": f"{english[code]} ({item})"
@@ -1927,17 +1932,97 @@ _EN_REPLACEMENTS = tuple(
 )
 
 
+# French: the French text where it exists, otherwise the English one, never the Chinese.
+from war3_ui_i18n_fr import _FR_FROM_ENGLISH, _FR_TRANSLATIONS  # noqa: E402
+
+_FR_TRANSLATIONS.update(_talent_tree_names("fr"))
+_FR_WITH_FALLBACK = {**_EN_TRANSLATIONS, **_FR_TRANSLATIONS}
+_FR_REPLACEMENTS = tuple(
+    sorted(_FR_WITH_FALLBACK.items(), key=lambda item: len(item[0]), reverse=True)
+)
+# French for a text the code writes in English directly (see ui_text_choice).
+_FR_BY_ENGLISH = {
+    _EN_TRANSLATIONS[key]: french for key, french in _FR_TRANSLATIONS.items() if key in _EN_TRANSLATIONS
+}
+_FR_BY_ENGLISH.update(_FR_FROM_ENGLISH)
+_FR_PUNCTUATION_TRANSLATIONS = str.maketrans(
+    {
+        "，": ", ",
+        "；": "\u00a0; ",
+        "：": "\u00a0: ",
+        "。": ".",
+        "？": "\u00a0?",
+        "（": "(",
+        "）": ")",
+        "“": "«\u00a0",
+        "”": "\u00a0»",
+    }
+)
+
+
+def ui_translations(language: str) -> dict[str, str]:
+    """The table the web interface uses for backend text: Chinese source to display text."""
+
+    if language == "fr":
+        return _FR_WITH_FALLBACK
+    if language == "en":
+        return _EN_TRANSLATIONS
+    return {}
+
+
+def ui_text_choice(language: str, chinese: str, english: str) -> str:
+    """Pick between a Chinese and an English text written in code.
+
+    French uses the French table entry of that English text, and the English text when the
+    table has none, so a French interface never falls back to Chinese.
+    """
+
+    if language == "zh":
+        return chinese
+    if language == "fr":
+        return _FR_BY_ENGLISH.get(english, english)
+    return english
+
+
+def localize_english(text: object, language: str) -> str:
+    """Return the French version of an English text written in code when the interface is French.
+
+    Multi-line texts are translated line by line, keeping list markers and indentation, and a
+    line without a French entry stays in English. Other languages get the text unchanged.
+    """
+
+    source = "" if text is None else str(text)
+    if language != "fr" or not source:
+        return source
+    exact = _FR_BY_ENGLISH.get(source)
+    if exact is not None:
+        return exact
+    if "\n" not in source:
+        return source
+    lines = []
+    for line in source.split("\n"):
+        body = line.lstrip(" -•*")
+        prefix = line[: len(line) - len(body)]
+        lines.append(prefix + _FR_BY_ENGLISH.get(body, body))
+    return "\n".join(lines)
+
+
 def translate_ui_text(text: object, language: str) -> str:
     """Translate display text without changing any trainer data or keys."""
 
     source = "" if text is None else str(text)
-    if language != "en" or not source:
+    if language not in ("en", "fr") or not source:
         return source
-    exact = _EN_TRANSLATIONS.get(source)
+    table, replacements, punctuation = (
+        (_FR_WITH_FALLBACK, _FR_REPLACEMENTS, _FR_PUNCTUATION_TRANSLATIONS)
+        if language == "fr"
+        else (_EN_TRANSLATIONS, _EN_REPLACEMENTS, _PUNCTUATION_TRANSLATIONS)
+    )
+    exact = table.get(source)
     if exact is not None:
         return exact
     translated = source
-    for chinese, english in _EN_REPLACEMENTS:
+    for chinese, english in replacements:
         if chinese in translated:
             translated = translated.replace(chinese, english)
-    return translated.translate(_PUNCTUATION_TRANSLATIONS)
+    return translated.translate(punctuation)

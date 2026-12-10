@@ -30,7 +30,7 @@ class ExtensionDefinitionPanel(ttk.Frame):
             self.help.configure(wraplength=max(100,width-self.button.winfo_reqwidth()-16))
 
     def refresh_language(self):
-        english=self.get_language()=='en'
+        english=self.get_language()!='zh'
         self.button.configure(text='Add backpack definitions…' if english else '补齐战役／地图背包定义')
         self.help.configure(text=('If adding a backpack reports missing definitions, choose a campaign or map here. A new copy is created.'
                                   if english else '添加背包提示“背包装备未定义”时，点此选择战役或地图补齐定义，生成一份新副本。'))
@@ -134,13 +134,13 @@ class DefinitionDialog(tk.Toplevel):
         self.canvas.configure(scrollregion=self.canvas.bbox('all'))
 
     def refresh_language(self):
-        english=self.panel.get_language()=='en'
+        english=self.panel.get_language()!='zh'
         self.title('Add 3.0 backpack definitions' if english else '为战役／地图补齐 3.0 背包定义')
         for widget,zh,en in self._texts:widget.configure(text=en if english else zh)
         self.status.configure(text=self.status_message[1 if english else 0]);self._wrap()
 
     def say(self,zh,en):
-        self.status_message=(zh,en);self.status.configure(text=en if self.panel.get_language()=='en' else zh)
+        self.status_message=(zh,en);self.status.configure(text=en if self.panel.get_language()!='zh' else zh)
 
     def choose_file(self):
         path=filedialog.askopenfilename(parent=self,filetypes=[('Warcraft III','*.w3n *.w3x *.w3m'),('All files','*.*')])
