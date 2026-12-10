@@ -79,7 +79,8 @@ def search_equipment(query: str, entries=EQUIPMENT):
         row['code'] + ' ' + row['name'] + ' ' + row['description']).casefold() for term in terms))
 
 from war3_hero_skill_catalog import HEROES, SKILLS
-from war3_3_catalog_translations import EQUIPMENT as EQUIPMENT_TEXT, HEROES as HERO_TEXT, SKILLS as SKILL_TEXT
+from war3_3_catalog_translations import (EQUIPMENT as EQUIPMENT_TEXT, HEROES as HERO_TEXT, SKILLS as SKILL_TEXT,
+                                         TALENTS as TALENT_TEXT)
 
 ALL_HEROES = '全部角色'
 
@@ -812,6 +813,7 @@ class DesktopBridgeApi:
                                       for name, record in plans.items() if 'backpack' in record},
             'currentLoadoutChoice': choice,
             'talentChoices': list(getattr(self.port.value('extension_talent_choice_box'), 'values', ())),
+            'talentNames': TALENT_TEXT.get(self.port.value('ui_language')['code'], TALENT_TEXT['en']),
             'loadoutWarnings': {key: value for key, value in (self.port.value('state').get('extension_snapshot') or {}).items()
                                 if key in ('loadout_charge_mismatches', 'loadout_postcondition_warning', 'loadout_talents', 'loadout_talent_summary', 'talent_display_warning')},
         }
