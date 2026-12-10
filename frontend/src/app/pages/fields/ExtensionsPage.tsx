@@ -186,7 +186,7 @@ export default function ExtensionsPage() {
               label={t('官方背包装备')}
               value={backpack}
               onChange={e => setBackpack(e.target.value)}
-              options={snap.officialBackpacks.map(b => ({ value: b, label: b }))}
+              options={snap.officialBackpacks.map(b => ({ value: b, label: t(b) }))}
               disabled={!snap.officialBackpacks.length}
             />
             <Button disabled={!connected || !backpack} onClick={() => void bag('add_official_backpack', { choice: backpack })}>{t('添加官方背包装备')}</Button>
@@ -263,7 +263,7 @@ export default function ExtensionsPage() {
           empty={t('没有检测到英雄天赋树。')}
           maxHeight={260}
           columns={[
-            { key: 'hero', label: t('天赋树归属'), width: '140px', render: r => <strong>{r.hero}</strong> },
+            { key: 'hero', label: t('天赋树归属'), width: '140px', render: r => <strong>{t(r.hero)}</strong> },
             { key: 'tier', label: t('层级'), width: '60px', render: r => `T${r.tier}` },
             { key: 'choices', label: t('候选天赋'), mono: true },
             { key: 'selected', label: t('已选择'), width: '240px', render: r => r.selected || t('（未点）') },
