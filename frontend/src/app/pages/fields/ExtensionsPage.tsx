@@ -270,7 +270,7 @@ export default function ExtensionsPage() {
           ]}
         />
         <Row className={s.talentPick}>
-          <span className={s.tierLabel}>{talent ? `${talent.hero}　T${talent.tier}` : t('先读取扩展状态，再在上面选一层天赋。')}</span>
+          <span className={s.tierLabel}>{talent ? `${t(talent.hero)}　T${talent.tier}` : t('先读取扩展状态，再在上面选一层天赋。')}</span>
           {choices.length > 0 && (
             <PillGroup<string> label={t('选择天赋')} value={talentChoice} onChange={setTalentChoice} options={choices.map(c => ({ value: c, label: c }))} />
           )}
