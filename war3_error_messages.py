@@ -371,12 +371,42 @@ def describe_error(exc, language='zh', *, operation=''):
 
     French takes the English explanation and replaces each sentence that has a French
     version; a sentence built from runtime values without one stays in English.
+
+    The result also carries the reason in English (reason_en) and French (reason_fr), so a
+    failure kept for a batch report can later be shown in any interface language.
     """
+    diagnosis=_localized_diagnosis(exc,language,operation)
+    reasons={language:diagnosis['reason']}
+    for other in ('en','fr'):
+        if other not in reasons:
+            reasons[other]=_localized_diagnosis(exc,other,operation)['reason']
+    return {**diagnosis,'reason_en':reasons['en'],'reason_fr':reasons['fr']}
+
+
+def _localized_diagnosis(exc, language, operation):
     diagnosis=_describe_error(exc,language,operation=operation)
     if language=='fr':
         diagnosis={**diagnosis,'reason':localize_english(diagnosis['reason'],language),
                    'recovery':localize_english(diagnosis['recovery'],language)}
     return diagnosis
+
+
+def localized_reason(entry, language):
+    """The reason of a kept failure (a describe_error result or a skip row) in the interface language.
+
+    Uses reason_en or reason_fr when the entry has them; otherwise French comes from the
+    English reason, and both translate the Chinese reason as a last resort.
+    """
+    from war3_ui_i18n import translate_error_message
+
+    reason=entry.get('reason') or ''
+    if language=='zh':
+        return reason
+    english=entry.get('reason_en')
+    if language=='fr':
+        return entry.get('reason_fr') or (localize_english(english,'fr') if english else
+                                          translate_error_message(reason,'fr'))
+    return english or translate_error_message(reason,'en')
 
 
 def _describe_error(exc, language='zh', *, operation=''):
@@ -522,9 +552,12 @@ def _describe_error(exc, language='zh', *, operation=''):
         causes=report['batch_failures']
         prefix=report.get('batch_summary','')
         zh_causes=list(dict.fromkeys(c['reason'] for c in causes))
-        en_causes=list(dict.fromkeys(c.get('reason_en') or c['reason'] for c in causes))
+        # French causes go in the second text directly: describe_error keeps a line already in French.
+        other='fr' if language=='fr' else 'en'
+        other_causes=list(dict.fromkeys(localized_reason(c,other) for c in causes))
+        heading='Certaines cibles du lot ont échoué.' if other=='fr' else 'Some batch targets failed.'
         reason=((prefix+'。\n\n' if prefix else '')+'\n'.join('• '+cause for cause in zh_causes),
-                'Some batch targets failed.\n\n'+'\n'.join('• '+cause for cause in en_causes))
+                heading+'\n\n'+'\n'.join('• '+cause for cause in other_causes))
         category='batch';confirmed=all(c.get('reason_confirmed') for c in causes)
     failed_apis=[entry for entry in (dispatch.get('remote_api_resolution') or {}).values()
                  if isinstance(entry,dict) and entry.get('completed') is False]

@@ -2,7 +2,7 @@
 from __future__ import annotations
 from typing import Callable,Iterable
 from pathlib import Path
-from dataclasses import replace
+from dataclasses import asdict, replace
 import sys,threading,time
 from war3_view_contract import ViewPort,ViewControl
 from war3_backend import (War3Trainer,Win10ReadLogger,ResourceCache,UnitMemoryField,
@@ -1500,9 +1500,11 @@ class TrainerApplication:
         language = self.view.value('ui_language')['code']
         summary = format_bundle_outcome(label,results,language)
         failure = RuntimeError(summary)
+        from war3_error_messages import localized_reason
+        scope = {'en': 'Target {}', 'fr': 'Cible {}'}.get(language, '目标 {}')
         failure.user_details = [
-            dict(scope=f'目标 {index}', file=format_rawcode(row.rawcode),
-                 message=row.reason_en if language!='zh' else row.reason)
+            dict(scope=scope.format(index), file=format_rawcode(row.rawcode),
+                 message=localized_reason(asdict(row), language))
             for index,result in enumerate(results,1) for row in getattr(result,'failures',())
         ]
         failure.diagnostic_log_path=next((result.log_path for result in results if getattr(result,'log_path','')),'')
@@ -1927,23 +1929,29 @@ class TrainerApplication:
         batch = snapshot.get('loadout_batch')
         reports = (batch.get('backpacks', ()) if batch is not None else
                    ((snapshot['target_unit'], snapshot['loadout_backpack']),))
-        english = self.view.value('ui_language')['code'] != 'zh'
+        from war3_error_messages import localized_reason
+        language = self.view.value('ui_language')['code']
         restored = sum(report['restored'] for _, report in reports)
         present = sum(report['present'] for _, report in reports)
         skipped = sum(len(report['skipped']) for _, report in reports)
-        summary = (f' · Backpack: {restored} restored, {present} already present, {skipped} skipped' if english else
-                   f'；背包已补回 {restored} 件，已有 {present} 件，跳过 {skipped} 件')
+        summary = {
+            'en': f' · Backpack: {restored} restored, {present} already present, {skipped} skipped',
+            'fr': f' · Sac à dos\u00a0: {restored} rétablis, {present} déjà présents, {skipped} ignorés',
+        }.get(language, f'；背包已补回 {restored} 件，已有 {present} 件，跳过 {skipped} 件')
         if skipped:
+            line = {'en': 'Saved slot {slot}, {item} ×{quantity} · {reason}',
+                    'fr': 'Emplacement enregistré {slot}, {item} ×{quantity} · {reason}'}.get(
+                        language, '原第 {slot} 格 {item} ×{quantity} · {reason}')
             lines = []
             for target, report in reports:
                 for row in report['skipped']:
-                    item = format_rawcode(row['rawcode'])
                     prefix = f'0x{target:x} · ' if batch is not None else ''
-                    detail = (f"Saved slot {row['slot'] + 1}, {item} ×{row['quantity']} · {row['reason_en']}" if english else
-                              f"原第 {row['slot'] + 1} 格 {item} ×{row['quantity']} · {row['reason']}")
-                    lines.append(prefix + detail)
-            self.view.value('root').after(0, self.view.value('messagebox').showwarning,
-                'Some backpack items were skipped' if english else '部分背包物品跳过', '\n'.join(lines))
+                    lines.append(prefix + line.format(slot=row['slot'] + 1, item=format_rawcode(row['rawcode']),
+                                                      quantity=row['quantity'],
+                                                      reason=localized_reason(row, language)))
+            title = {'en': 'Some backpack items were skipped',
+                     'fr': 'Certains objets du sac à dos ont été ignorés'}.get(language, '部分背包物品跳过')
+            self.view.value('root').after(0, self.view.value('messagebox').showwarning, title, '\n'.join(lines))
         return summary
 
     def extension_save_all_loadouts(self, *, with_backpack=False) -> str:
@@ -2056,8 +2064,13 @@ class TrainerApplication:
                       if row['status'] in ('failed','unverified','skipped')]
         if exceptions:
             error=RuntimeError(text + '。请查看各目标的结果。')
-            error.user_details = [dict(scope='英雄天赋',file=f'第 {index} 个选中目标',
-                message=(row.get('explanation') or {}).get('reason') or row['reason'])
+            from war3_error_messages import localized_reason
+            language = self.view.value('ui_language')['code']
+            scope, target = {'en': ('Hero talents', 'Selected target {}'),
+                             'fr': ('Talents du héros', 'Cible sélectionnée {}')}.get(
+                                 language, ('英雄天赋', '第 {} 个选中目标'))
+            error.user_details = [dict(scope=scope,file=target.format(index),
+                message=localized_reason(row.get('explanation') or dict(reason=row['reason']), language))
                 for index,row in exceptions]
             error.report={'operation':'talent_batch','batch_failures':tuple(
                 row['explanation'] for row in result['results'] if row['status'] in ('failed', 'unverified') and row.get('explanation')),

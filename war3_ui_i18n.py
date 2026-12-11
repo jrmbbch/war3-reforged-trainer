@@ -2702,22 +2702,33 @@ def localize_english(text: object, language: str) -> str:
     """Return the French version of an English text written in code when the interface is French.
 
     Multi-line texts are translated line by line, keeping list markers and indentation, and a
-    line without a French entry stays in English. Other languages get the text unchanged.
+    line without a French entry stays in English. A sentence whose entry lacks the final full
+    stop the error dialogs add is still found. Other languages get the text unchanged.
     """
 
     source = "" if text is None else str(text)
     if language != "fr" or not source:
         return source
+
+    def sentence(body: str) -> str:
+        exact = _FR_BY_ENGLISH.get(body)
+        if exact is not None:
+            return exact
+        if body.endswith(".") and body[:-1] in _FR_BY_ENGLISH:
+            french = _FR_BY_ENGLISH[body[:-1]]
+            return french if french.endswith((".", "!", "?", "»")) else french + "."
+        return body
+
+    if "\n" not in source:
+        return sentence(source)
     exact = _FR_BY_ENGLISH.get(source)
     if exact is not None:
         return exact
-    if "\n" not in source:
-        return source
     lines = []
     for line in source.split("\n"):
         body = line.lstrip(" -•*")
         prefix = line[: len(line) - len(body)]
-        lines.append(prefix + _FR_BY_ENGLISH.get(body, body))
+        lines.append(prefix + sentence(body))
     return "\n".join(lines)
 
 

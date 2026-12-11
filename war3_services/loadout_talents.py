@@ -77,6 +77,13 @@ def _reason(exc):
     return value['reason'],value['category']
 
 
+def _reason_texts(exc):
+    """The English and French reasons of a skipped step, for the interface languages other than Chinese."""
+    from war3_error_messages import describe_error
+    value=describe_error(exc,'en')
+    return dict(reason_en=value['reason'],reason_fr=value['reason_fr'])
+
+
 def _display_source(snapshot):
     return deepcopy({key:snapshot.get(key) for key in
         ('target_unit','abilities','bag_size','bag','equipment','talent_definitions')})
@@ -140,7 +147,7 @@ def capture_talents(host,snapshot,name):
             reason,category=_reason(exc)
             from war3_error_messages import describe_error
             result.update(status='skipped',skipped=[dict(phase='read',reason=reason,category=category,
-                reason_en=describe_error(exc,'en')['reason'])])
+                **_reason_texts(exc))])
             snapshot['loadout_talents']=result
             trace.record('capture_skipped',reason=str(exc),execution_report=getattr(exc,'report',None),result=result)
             return None,reason
@@ -231,7 +238,10 @@ def restore_talents(host,saved,completed_equipment):
                     'definition':'The options in this tier differ from the saved plan; this tier was skipped.',
                     'native_choice':'The native selection conflicts with this tier or no point is available; the existing state was retained.',
                 }.get(phase,'This optional talent step was skipped; other verified steps continued.')
-                row=dict(phase=phase,tier=tier,rawcode=code,reason=reason,reason_en=english,category=category)
+                from war3_ui_i18n import localize_english
+                french=_reason_texts(exc)['reason_fr'] if exc else localize_english(english,'fr')
+                row=dict(phase=phase,tier=tier,rawcode=code,reason=reason,reason_en=english,reason_fr=french,
+                         category=category)
                 report['skipped'].append(row)
                 trace.record('skipped',entry=row,exception=str(exc) if exc else '',execution_report=getattr(exc,'report',None))
             def run(phase,tier,code,callback,verified):
@@ -340,7 +350,7 @@ def restore_talents(host,saved,completed_equipment):
             reason,category=_reason(exc)
             from war3_error_messages import describe_error
             report['skipped'].append(dict(phase='stopped',reason=reason,category=category,
-                reason_en=describe_error(exc,'en')['reason']))
+                **_reason_texts(exc)))
             report['status']='partial' if report['succeeded'] else 'skipped'
             report['state_unavailable']=True
             if 'current' in locals():
@@ -392,7 +402,7 @@ def result_messages(snapshot,language='zh'):
 
 
 def _french_result_messages(reports,done,already,issues,saving,available):
-    from war3_ui_i18n import localize_english
+    from war3_error_messages import localized_reason
     if not available:
         return ('Ce plan ne contient aucun talent\u00a0; enregistrez-le de nouveau pour inclure les talents actuels.'
                 if not saving else ''),''
@@ -406,7 +416,7 @@ def _french_result_messages(reports,done,already,issues,saving,available):
         prefix=f'Héros {unit}'
         if tier>=0:prefix+=f', rang {tier+1}'
         if code:prefix+=' '+code
-        lines.append(prefix+'\u00a0: '+localize_english(entry.get('reason_en',entry['reason']),'fr'))
+        lines.append(prefix+'\u00a0: '+localized_reason(entry,'fr'))
     paths=tuple(dict.fromkeys(r.get('operation_trace',{}).get('log_path') for _,r in reports
                              if r.get('operation_trace',{}).get('log_path')))
     if paths:lines.append('Journal détaillé\u00a0: '+paths[0])
