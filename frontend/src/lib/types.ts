@@ -192,6 +192,8 @@ export interface ExtensionsSnapshot {
   loadoutNames?: string[];
   currentLoadoutChoice?: string;
   talentChoices?: string[];
+  /** Names and tooltips of the official talent choices in the interface language, by rawcode. */
+  talentNames?: Record<string, { name: string; description: string }>;
   selectedTalentIid?: string;
   currentTalentChoice?: string;
   loadoutWarnings?: Record<string, unknown>;
