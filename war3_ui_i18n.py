@@ -2674,6 +2674,26 @@ _EN_ERROR_TEMPLATES.update({
     '地图功能处理结束：成功 {0} 个，失败 {1} 个。请使用成功副本进入游戏；通用功能无需修改器继续运行。': 'Map feature processing finished: {0} succeeded, {1} failed. Use a successful copy to enter the game; the general features keep running without the trainer.',
 })
 
+# Texts of the Tk panels (see ui_text_choice).
+_EN_TRANSLATIONS.update({
+    '技能取自官方 3.0 战役英雄的技能列表；不同地图可能修改同代码的效果。': 'Abilities come from the official 3.0 campaign hero ability lists; a map may change the effect of the same code.',
+})
+_EN_ERROR_TEMPLATES.update({
+    '槽位 {0}': 'Slot {0}',
+    '文件校验完成：共 {0} 个章节，补齐 {1} 个章节。完整输出路径见下方。': 'File verification complete: {1} of {0} chapters updated. The complete output path is below.',
+    '正在处理第 {0}/{1} 个章节：{2}': 'Processing chapter {0}/{1}: {2}',
+    '找到 {0} 个存档／缓存文件，选择一个后读取。': 'Found {0} save/cache files; select one to read.',
+    '已读取 {0} 个展示字段，{1} 个保存单位／当前英雄。': 'Read {0} displayed fields and {1} stored units / current heroes.',
+    '部分字段未读出，诊断日志：{0}': 'Some fields were unavailable; diagnostic log: {0}',
+    '找到 {0} 个存档码或片段。': 'Found {0} code candidates or fragments.',
+    '{0} 个文件未读出，诊断日志：{1}': '{0} files failed; diagnostic log: {1}',
+    '已读取 {0} MB，找到 {1} 个候选。': 'Read {0} MB; found {1} candidates.',
+    '已导出：{0}': 'Exported: {0}',
+    '已导出提取结果：{0}': 'Exported results: {0}',
+    '下载链接：{0}': 'Download: {0}',
+    '来源：Warcraft III {0} 官方中文装备数据，共 {1} 件。可搜索名称、代码或效果；各地图实际支持的物品可能不同。': 'Source: official Chinese equipment data of Warcraft III {0}, {1} items. Search by name, code or effect; the items a map supports may differ.',
+})
+
 _EN_REPLACEMENTS = tuple(
     sorted(_EN_TRANSLATIONS.items(), key=lambda item: len(item[0]), reverse=True)
 )
@@ -2756,15 +2776,27 @@ def ui_translations(language: str) -> dict[str, str]:
 def ui_text_choice(language: str, chinese: str, english: str) -> str:
     """Pick between a Chinese and an English text written in code.
 
-    French uses the French table entry of that English text, and the English text when the
-    table has none, so a French interface never falls back to Chinese.
+    French uses the French table entry of that English text, else the French entry or template
+    of the Chinese text, else the English text, so a French interface never falls back to Chinese.
     """
 
     if language == "zh":
         return chinese
     if language == "fr":
-        return _FR_BY_ENGLISH.get(english, english)
+        return _FR_BY_ENGLISH.get(english) or _french_of_chinese(chinese) or localize_english(english, "fr")
     return english
+
+
+def _french_of_chinese(chinese: str) -> str | None:
+    """The French entry or template of a whole Chinese text, or None; never a partial translation."""
+
+    source = chinese.strip()
+    if not _CJK.search(source):
+        return None
+    french = _FR_TRANSLATIONS.get(source)
+    if french is None and source in _EN_TRANSLATIONS:
+        french = _FR_BY_ENGLISH.get(_EN_TRANSLATIONS[source])
+    return french or _translate_error_template(source, "fr")
 
 
 def localize_english(text: object, language: str) -> str:
