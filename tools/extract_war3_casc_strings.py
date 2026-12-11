@@ -4,8 +4,10 @@ Reads the local CASC storage without changing it. Files of a locale that is not 
 (the launcher only keeps the selected text language) are fetched from Blizzard's public CDN
 for the same build. Every file is checked against its content key (MD5) before it is written.
 
-Output: <destination>/<locale>/<file name>, plus manifest.json with the build and SHA-256 of
-each file, the layout read by tools/generate_3_catalog_translations.py.
+Output: <destination>/<locale>/<file name>, plus <destination>/manifest.json with the build and
+the SHA-256 of each file. Each locale folder holds only the game files (Units/*.slk,
+Units/*Strings.txt and UI/WorldEditStrings.txt), the layout read by the tools/generate_*.py
+catalog generators, which hash every file of the folder.
 """
 from pathlib import Path
 import argparse, hashlib, json, struct, urllib.request, zlib
@@ -166,23 +168,29 @@ def extract(game, destination, locales, cache):
     storage = Storage(game, cache)
     root = storage.root()
     build = storage.build['build-name'][0].removesuffix('-retail')
+    index = destination / 'manifest.json'
+    manifest = json.loads(index.read_text(encoding='utf-8')) if index.exists() else {}
+    if manifest.get('build') != build:
+        manifest = {'build': build, 'locales': {}}
     tables = {p: k for p, k in root.items() if p.lower().startswith('war3.w3mod:units/') and p.lower().endswith('.slk')}
     for locale in locales:
         prefix = f'war3.w3mod:_locales/{locale.lower()}.w3mod:'
-        strings = {p: k for p, k in root.items() if p.lower().startswith(prefix) and p.lower().endswith('strings.txt')}
+        strings = {p: k for p, k in root.items() if p.lower().startswith(prefix)
+                   and (p.lower().endswith('strings.txt') and p.lower()[len(prefix):].startswith('units/')
+                        or p.lower()[len(prefix):] == 'ui/worldeditstrings.txt')}
         if not strings:
             raise ValueError(f'No string files for {locale}')
         folder = destination / locale
         folder.mkdir(parents=True, exist_ok=True)
-        manifest = {}
+        files = manifest['locales'][locale] = {}
         for path, ckey in sorted({**tables, **strings}.items()):
             data = storage.read_ckey(ckey)
             name = path.rsplit(':', 1)[1].rsplit('/', 1)[-1]
             (folder / name).write_bytes(data)
-            manifest[name] = {'path': path, 'sha256': hashlib.sha256(data).hexdigest(),
-                              'source': 'local' if storage.is_local(storage.encoding[ckey]) else 'cdn'}
-        (folder / 'manifest.json').write_text(json.dumps({'build': build, 'files': manifest}, indent=1) + '\n', encoding='utf-8')
-        print(f'{locale}: {len(manifest)} files from build {build}')
+            files[name] = {'path': path, 'sha256': hashlib.sha256(data).hexdigest(),
+                           'source': 'local' if storage.is_local(storage.encoding[ckey]) else 'cdn'}
+        index.write_text(json.dumps(manifest, indent=1) + '\n', encoding='utf-8')
+        print(f'{locale}: {len(files)} files from build {build}')
 
 
 if __name__ == '__main__':

@@ -110,7 +110,7 @@ def render(folder, lang):
     equipment, skills, heroes, talent_trees, missing = {}, {}, {}, {}, []
 
     def race_label(race):
-        # The in-game race label; the editor's WESTRING_RACE_* stays in English in frFR.
+        # The in-game race label; the editor's WESTRING_RACE_* is not translated in every locale.
         return editor.get('westring_loadscreen_crest_race_' + race, [race.title()])[0]
 
     for row in EQUIPMENT:
@@ -183,18 +183,16 @@ def compare_zh(source):
 
 
 def generate(source, destination):
-    builds, output, gaps = set(), {}, {}
+    output, gaps = {}, {}
+    manifest = json.loads((source / 'manifest.json').read_text(encoding='utf-8'))
+    build = manifest['build']
     # Chinese is rendered too, for talent names only: the other Chinese catalogs are maintained upstream.
     for locale, lang in {'zhCN': 'zh', **LOCALES}.items():
-        folder = source / locale
-        manifest = json.loads((folder / 'manifest.json').read_text(encoding='utf-8'))
-        builds.add(manifest['build'])
-        output[lang], gaps[lang] = render(folder, lang)
-        output[lang]['sha256'] = {name: entry['sha256'] for name, entry in sorted(manifest['files'].items())
+        if locale not in manifest['locales']:
+            raise ValueError(f'{locale} is missing from {source}; extract it with tools/extract_war3_casc_strings.py')
+        output[lang], gaps[lang] = render(source / locale, lang)
+        output[lang]['sha256'] = {name: entry['sha256'] for name, entry in sorted(manifest['locales'][locale].items())
                                   if name.endswith('Strings.txt') or name in TABLES}
-    if len(builds) != 1:
-        raise ValueError(f'Locales come from different builds: {sorted(builds)}')
-    build = builds.pop()
     lines = [
         f'"""English and French texts of the 3.0 equipment, hero skill and talent tree catalogs, keyed by rawcode.',
         '',
