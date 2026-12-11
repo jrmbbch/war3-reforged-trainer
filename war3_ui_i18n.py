@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 import ctypes
 import locale
 import sys
@@ -1927,6 +1928,52 @@ def _talent_tree_names(language: str = "en") -> dict[str, str]:
 
 _EN_TRANSLATIONS.update(_talent_tree_names())
 
+# Hero field labels of the save-extraction and live-hero tables.
+_EN_TRANSLATIONS.update(
+    {
+        '致命一击几率%': 'Critical strike chance %',
+        '法术暴击几率%': 'Spell critical strike chance %',
+        '技能速度': 'Ability speed',
+        '技能速度%': 'Ability speed %',
+        '技能增强': 'Ability amplification',
+        '技能增强%': 'Ability amplification %',
+        '生命窃取%': 'Life steal %',
+        '技能汲取': 'Spell vamp',
+        '技能汲取%': 'Spell vamp %',
+        '斗志': 'Resolve',
+        '斗志%': 'Resolve %',
+        '魔法抗性%': 'Magic resistance %',
+        'HP-当前值': 'Current HP',
+        'MP-当前值': 'Current mana',
+        '坐标-X': 'Position X',
+        '坐标-Y': 'Position Y',
+        '保存等级': 'Saved level',
+        '经验': 'Experience',
+        '未用技能点': 'Unspent skill points',
+        '基础力量': 'Base strength',
+        '基础敏捷': 'Base agility',
+        '基础智力': 'Base intelligence',
+        '力量加成': 'Strength bonus',
+        '敏捷加成': 'Agility bonus',
+        '智力加成': 'Intelligence bonus',
+        '生命增量': 'Life increment',
+        '法力增量': 'Mana increment',
+        '护甲增量': 'Armor increment',
+        '保存的敏捷攻速增量': 'Saved attack speed gain from agility',
+        '当前游戏中选中英雄': 'Hero selected in the current game',
+        '经典物品栏': 'Classic inventory',
+        '扩展背包／装备／天赋': 'Expanded bag / equipment / talents',
+        '扩展背包': 'Expanded bag',
+        '装备栏': 'Equipment slots',
+        '保存物品栏': 'Saved inventory',
+        '当前英雄': 'Current hero',
+        '戒指 2': 'Ring 2',
+        '力量': 'Strength',
+        '敏捷': 'Agility',
+        '智力': 'Intelligence',
+    }
+)
+
 _EN_REPLACEMENTS = tuple(
     sorted(_EN_TRANSLATIONS.items(), key=lambda item: len(item[0]), reverse=True)
 )
@@ -2005,6 +2052,69 @@ def localize_english(text: object, language: str) -> str:
         prefix = line[: len(line) - len(body)]
         lines.append(prefix + _FR_BY_ENGLISH.get(body, body))
     return "\n".join(lines)
+
+
+_LABEL_PATTERNS = (
+    (re.compile(r"^技能(\d+)(名称|可学|要求|效果类|数据缓存|缓存rawcode|实例rawcode|数据vtable)$"),
+     {
+         "名称": ("Ability {0} name", "Nom de la compétence {0}"),
+         "可学": ("Ability {0} learnable", "Compétence {0} apprenable"),
+         "要求": ("Ability {0} requirement", "Prérequis de la compétence {0}"),
+         "效果类": ("Ability {0} effect class", "Classe d’effet de la compétence {0}"),
+         "数据缓存": ("Ability {0} data cache", "Cache de données de la compétence {0}"),
+         "缓存rawcode": ("Ability {0} cached rawcode", "Rawcode en cache de la compétence {0}"),
+         "实例rawcode": ("Ability {0} instance rawcode", "Rawcode d’instance de la compétence {0}"),
+         "数据vtable": ("Ability {0} data vtable", "Vtable de données de la compétence {0}"),
+     }),
+    (re.compile(r"^能力(\d+)(等级| rawcode|效果类|数据vtable|数据缓存)$"),
+     {"等级": ("Ability {0} level", "Niveau de la capacité {0}"),
+      " rawcode": ("Ability {0} rawcode", "Rawcode de la capacité {0}"),
+      "效果类": ("Ability {0} effect class", "Classe d’effet de la capacité {0}"),
+      "数据vtable": ("Ability {0} data vtable", "Vtable de données de la capacité {0}"),
+      "数据缓存": ("Ability {0} data cache", "Cache de données de la capacité {0}")}),
+    (re.compile(r"^物品槽(\d+)(数量|)$"),
+     {"": ("Item slot {0}", "Emplacement d’objet {0}"),
+      "数量": ("Item slot {0} count", "Nombre dans l’emplacement d’objet {0}")}),
+)
+# « 攻击1倍率/骰面 »: weapon number followed by a field name of the translation table.
+_ATTACK_LABEL = re.compile(r"^攻击 ?(\d+)(.+)$")
+
+
+def localize_label(text: object, language: str) -> str:
+    """Translate a label path such as « 当前英雄 / Hctr / 玩家 1 » segment by segment.
+
+    Each segment separated by « / » is looked up whole, then as a known word followed by a
+    value (« 经典物品栏 2 », « 技能 AHbz »). Segments without a known translation, such as
+    names stored by a map, are kept as they are rather than half translated.
+    """
+
+    source = "" if text is None else str(text)
+    if language not in ("en", "fr") or not source:
+        return source
+    table = ui_translations(language)
+
+    def segment(part: str) -> str:
+        if part in table:
+            return table[part]
+        for pattern, names in _LABEL_PATTERNS:
+            match = pattern.match(part)
+            if match:
+                english, french = names[match[2]]
+                return (french if language == "fr" else english).format(match[1])
+        match = _ATTACK_LABEL.match(part)
+        if match and match[2].strip(" -") in table:
+            name = table[match[2].strip(" -")]
+            return f"Attaque {match[1]} – {name}" if language == "fr" else f"Attack {match[1]} {name}"
+        if " " in part:
+            head, rest = part.split(" ", 1)
+            if head in table:
+                return table[head] + " " + segment(rest)
+            head, tail = part.rsplit(" ", 1)
+            if head in table:
+                return table[head] + " " + tail
+        return part
+
+    return " / ".join(segment(part) for part in source.split(" / "))
 
 
 def translate_ui_text(text: object, language: str) -> str:

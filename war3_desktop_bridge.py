@@ -24,7 +24,7 @@ from war3_artifact_plan import (
 )
 from war3_id_catalog import CATALOG_COUNTS, search_id_entries, upgrade_max_level
 from war3_field_labels import ability_field_search_text, item_field_search_text
-from war3_ui_i18n import SUPPORTED_UI_LANGUAGES, localize_english, ui_text_choice, ui_translations
+from war3_ui_i18n import SUPPORTED_UI_LANGUAGES, localize_english, localize_label, ui_text_choice, ui_translations
 from war3_new_equipment_catalog import EQUIPMENT
 
 
@@ -1536,13 +1536,25 @@ class DesktopBridgeApi:
         except Exception as err:
             return self._failure(err)
 
+    def _archive_rows(self, result) -> list[dict[str, Any]]:
+        """Save and live-hero rows, with their labels in the interface language."""
+        language = self.port.value('ui_language')['code']
+        rows = []
+        for scope, key, kind, value in self.services.display_rows(result):
+            if isinstance(value, str) and '；充能 ' in value and language != 'zh':
+                item, charges = value.rsplit('；充能 ', 1)
+                value = f'{item}\u00a0; charges\u00a0: {charges}' if language == 'fr' else f'{item}; charges {charges}'
+            rows.append({"scope": localize_label(scope, language), "key": localize_label(key, language),
+                         "type": kind, "value": value})
+        return rows
+
     def read_archive_file(self, file_path: str) -> dict[str, Any]:
         p = Path(file_path)
         if not p.is_file():
             return {"success": False, "error": f"文件不存在: {file_path}"}
         try:
             res = self.services.read_archive_file(p)
-            rows = [{"scope": r[0], "key": r[1], "type": r[2], "value": r[3]} for r in self.services.display_rows(res)]
+            rows = self._archive_rows(res)
             return {"success": True, "filePath": file_path, "rows": rows}
         except Exception as err:
             return self._failure(err)
@@ -1553,7 +1565,7 @@ class DesktopBridgeApi:
             return {"success": False, "error": "尚未连接游戏进程"}
         try:
             res = self.services.read_current_heroes(trainer)
-            rows = [{"scope": r[0], "key": r[1], "type": r[2], "value": r[3]} for r in self.services.display_rows(res)]
+            rows = self._archive_rows(res)
             response = {"success": True, "rows": rows}
             if res.get('warnings'):
                 from war3_error_messages import describe_error

@@ -155,7 +155,7 @@ export const UI_FR: Record<string, string> = {
   '快速增量调节 (+/-)': 'Ajouter ou retirer des ressources', '金币 +/-': 'Or +/-', '木材 +/-': 'Bois +/-',
   '金+木一起增减': 'Or et bois +/-', '资源组别': 'Groupe de ressources', '数据来源与证明': 'Source et indices',
   '选中单位核心状态': 'Unité sélectionnée', '列出候选单位': 'Lister les candidats', 'Native定位': 'Sélection native',
-  '生命值 (HP)': 'Points de vie (PV)', '魔法值 (MP)': 'Mana (PM)', '回复:': 'Régénération\u00a0:',
+  '生命值 (HP)': 'Points de vie (PV)', '魔法值 (MP)': 'Mana (mana)', '回复:': 'Régénération\u00a0:',
   '世界坐标 (X / Y)': 'Coordonnées du monde (X / Y)', '当前: (': 'Actuel\u00a0: (',
   '写入选中单位': 'Écrire l’unité sélectionnée', '暂无候选单位，点“列出候选单位”检索': 'Cliquez sur Lister les candidats pour examiner les unités sélectionnables.',
   '可信度': 'Confiance', '坐标': 'Position', '实例地址': 'Adresse de l’instance', '数据来源': 'Source',
