@@ -2664,6 +2664,16 @@ _EN_ERROR_TEMPLATES.update({
     '完整检查记录：{0}': 'Full check log: {0}',
 })
 
+# Progress texts of the background jobs (see localized_job_state in war3_error_messages.py).
+_EN_TRANSLATIONS.update({
+    '已停止，尚未处理。': 'Stopped before processing.',
+    '部分目录字段未能完整读取；其他条目已保留，可以继续检索和导出。': 'Some catalog fields could not be fully read; the other entries were kept and can still be searched and exported.',
+})
+_EN_ERROR_TEMPLATES.update({
+    '文件校验完成：共 {0} 个章节，补齐 {1} 个章节。请使用新副本重新进入地图。': 'File check complete: {0} chapters, {1} completed. Use the new copy to enter the map again.',
+    '地图功能处理结束：成功 {0} 个，失败 {1} 个。请使用成功副本进入游戏；通用功能无需修改器继续运行。': 'Map feature processing finished: {0} succeeded, {1} failed. Use a successful copy to enter the game; the general features keep running without the trainer.',
+})
+
 _EN_REPLACEMENTS = tuple(
     sorted(_EN_TRANSLATIONS.items(), key=lambda item: len(item[0]), reverse=True)
 )
@@ -2673,6 +2683,8 @@ _EN_REPLACEMENTS = tuple(
 from war3_ui_i18n_fr import _FR_ERROR_TEMPLATES, _FR_FROM_ENGLISH, _FR_TRANSLATIONS  # noqa: E402
 
 _CJK = re.compile("[\u4e00-\u9fff]")
+# A file or folder path: absolute, or with folders and an extension, and no Chinese punctuation.
+_PATH = re.compile(r"^(?:[A-Za-z]:)?[\\/]|^[^，。；：\s]*[\\/][^，。；：]*\.\w{1,5}$")
 _TEMPLATE_FIELD = re.compile(r"\{(\d+)\}")
 
 
@@ -2881,7 +2893,7 @@ def _translate_error_template(source: str, language: str) -> str | None:
         values = {}
         for group, number in enumerate(fields, start=1):
             value = match.group(group)
-            if _CJK.search(value):
+            if _CJK.search(value) and not _PATH.search(value):
                 translated_value = translate_ui_text(value, language)
                 value = localize_label(value, language) if _CJK.search(translated_value) else translated_value
             values[number] = value
@@ -2889,6 +2901,22 @@ def _translate_error_template(source: str, language: str) -> str | None:
         rest = match.groupdict().get("rest")
         return text + translate_ui_text(rest, language) if rest else text
     return None
+
+
+def localize_display_text(text: object, language: str) -> str:
+    """Prepare a message the page shows as it is, in the interface language.
+
+    Chinese is replaced only by a complete translation, since the page can still translate a
+    whole known Chinese text; an English text written in code gets its French version.
+    """
+
+    source = "" if text is None else str(text)
+    if language not in ("en", "fr") or not source:
+        return source
+    if not _CJK.search(source):
+        return localize_english(source, language)
+    translated = translate_ui_text(source, language)
+    return source if _CJK.search(translated) else translated
 
 
 def translate_detail_label(text: object, language: str) -> str:
@@ -2959,7 +2987,7 @@ def translate_ui_text(text: object, language: str) -> str:
     for prefix in (_FR_LEAD_INS if language == "fr" else _EN_LEAD_INS):
         rest = source[len(prefix):]
         if source.startswith(prefix) and _CJK.search(rest):
-            return table[prefix] + translate_ui_text(rest, language)
+            return table[prefix] + (rest if _PATH.search(rest) else translate_ui_text(rest, language))
     translated = source
     for chinese, english in replacements:
         if chinese in translated:

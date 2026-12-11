@@ -2363,7 +2363,8 @@ _FR_FROM_ENGLISH = {
     'Unit component list remained unstable after retries': 'La liste des composants de l’unité est restée instable après plusieurs essais',
     'Unit component head changed while retrying': 'La tête de la liste des composants de l’unité a changé pendant les essais',
     'Some batch targets failed.': 'Certaines cibles du lot ont échoué.',
-    'No extended inventory': 'Aucun sac à dos',
+    'Not a hero': 'Ce n’est pas un héros',
+    'No extended inventory': 'Aucun sac à dos étendu',
     'No backpack saved for this hero': 'Aucun sac à dos enregistré pour ce héros',
     'No unique matching saved hero': 'Aucun héros enregistré correspondant de façon unique',
     'No native player resource groups returned': 'Le jeu n’a renvoyé aucun groupe de ressources de joueur',
@@ -3063,4 +3064,14 @@ _FR_ERROR_TEMPLATES.update({
     '使用了未声明变量 {0}。': 'Utilise la variable non déclarée {0}.',
     '{0}：脚本语法或接口检查未通过，原文件已保留。': '{0}\xa0: le script n’a pas passé la vérification de syntaxe ou d’interface\xa0; le fichier d’origine a été conservé.',
     '完整检查记录：{0}': 'Journal de vérification complet\xa0: {0}',
+})
+
+# Progress texts of the background jobs.
+_FR_TRANSLATIONS.update({
+    '已停止，尚未处理。': 'Arrêté avant le traitement.',
+    '部分目录字段未能完整读取；其他条目已保留，可以继续检索和导出。': 'Certains champs du catalogue n’ont pas pu être lus entièrement\xa0; les autres entrées ont été conservées et restent disponibles pour la recherche et l’exportation.',
+})
+_FR_ERROR_TEMPLATES.update({
+    '文件校验完成：共 {0} 个章节，补齐 {1} 个章节。请使用新副本重新进入地图。': 'Vérification du fichier terminée\xa0: {0} chapitres, {1} complétés. Utilisez la nouvelle copie pour revenir dans la carte.',
+    '地图功能处理结束：成功 {0} 个，失败 {1} 个。请使用成功副本进入游戏；通用功能无需修改器继续运行。': 'Traitement des fonctions de carte terminé\xa0: {0} réussis, {1} échoués. Utilisez une copie réussie pour entrer dans le jeu\xa0; les fonctions générales continuent de fonctionner sans le trainer.',
 })

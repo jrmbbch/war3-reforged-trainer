@@ -400,8 +400,10 @@ def localized_details(details, language):
     """
     from war3_ui_i18n import translate_detail_label, translate_ui_text
 
-    if language=='zh' or not details:
+    if not details:
         return details
+    if language=='zh':
+        return [{key:value for key,value in row.items() if not key.endswith('Texts')} for row in details]
 
     def text(value):
         value='' if value is None else str(value)
@@ -416,10 +418,54 @@ def localized_details(details, language):
             if key in row:
                 row[key]=translate_detail_label(row[key],language)
         for key in ('message','impact'):
-            if row.get(key):
+            texts=row.pop(key+'Texts',None)
+            if isinstance(texts,dict) and texts.get(language):
+                row[key]=texts[language]
+            elif row.get(key):
                 row[key]=text(row[key])
         rows.append(row)
     return rows
+
+
+def error_texts(exc):
+    """The formatted error in each interface language, for a job that shows it on a page later."""
+    return {language:format_error(exc,language) for language in ('zh','en','fr')}
+
+
+_JOB_TEXT_KEYS=frozenset(('error','reason','message'))
+_JOB_DETAIL_KEYS=frozenset(('warnings','diagnostics','details'))
+
+
+def localized_job_state(value, language):
+    """A background job's progress (map catalog, map scripts, backpack definitions) for a page.
+
+    A field kept with its translations (error and errorTexts) takes the one of the language;
+    detail rows are translated like those of the error dialogs; other errors, reasons and
+    messages are replaced only by a complete translation, otherwise the page translates them.
+    """
+    from war3_ui_i18n import localize_display_text
+
+    def text(source):
+        return localize_display_text(source,language)
+
+    if isinstance(value,list):
+        return [localized_job_state(item,language) for item in value]
+    if not isinstance(value,dict):
+        return value
+    result={}
+    for key,item in value.items():
+        texts=value.get(key+'Texts')
+        if key.endswith('Texts') and isinstance(item,dict):
+            continue
+        if isinstance(texts,dict):
+            result[key]=texts.get(language) or item
+        elif key in _JOB_DETAIL_KEYS and isinstance(item,list):
+            result[key]=localized_details([localized_job_state(row,language) for row in item],language)
+        elif key in _JOB_TEXT_KEYS and isinstance(item,str):
+            result[key]=text(item)
+        else:
+            result[key]=localized_job_state(item,language)
+    return result
 
 
 def localized_reason(entry, language):

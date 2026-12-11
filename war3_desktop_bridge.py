@@ -964,7 +964,7 @@ class DesktopBridgeApi:
         return self._definition_jobs.start_batch(map_paths,output_folder,mode)
 
     def get_backpack_definition_progress(self,job_id: str=''):
-        return self._definition_jobs.snapshot(job_id)
+        return self._localized_job(self._definition_jobs.snapshot(job_id))
 
     def cancel_backpack_definitions(self,job_id: str=''):
         return self._definition_jobs.cancel(job_id)
@@ -1352,13 +1352,18 @@ class DesktopBridgeApi:
         return self._map_script_jobs.start(paths, output_folder, config.data(), combined)
 
     def get_map_script_progress(self, job_id: str=''):
-        return self._map_script_jobs.snapshot(job_id)
+        return self._localized_job(self._map_script_jobs.snapshot(job_id))
 
     def cancel_map_scripts(self, job_id: str=''):
         return self._map_script_jobs.cancel(job_id)
 
     def get_map_catalog_progress(self, job_id: str = ''):
-        return self._map_catalog_jobs.snapshot(job_id)
+        return self._localized_job(self._map_catalog_jobs.snapshot(job_id))
+
+    def _localized_job(self, state):
+        """Job progress with its errors and detail rows in the interface language."""
+        from war3_error_messages import localized_job_state
+        return localized_job_state(state, self.port.value('ui_language')['code'])
 
     def cancel_map_catalog(self, job_id: str = ''):
         return self._map_catalog_jobs.cancel(job_id)
