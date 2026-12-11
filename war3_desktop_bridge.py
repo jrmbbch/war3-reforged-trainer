@@ -22,7 +22,8 @@ from war3_artifact_plan import (
     DEFAULT_ARTIFACT_CODES,
     ArtifactPlanError,
 )
-from war3_id_catalog import CATALOG_COUNTS, search_id_entries, upgrade_max_level
+from war3_id_catalog import CATALOG_COUNTS, ID_CATALOG, search_id_entries, upgrade_max_level
+from war3_id_catalog_fr import CATEGORIES as FRENCH_CATEGORIES, SOURCE as FRENCH_CATALOG_SOURCE, french_entry
 from war3_field_labels import ability_field_search_text, item_field_search_text
 from war3_ui_i18n import SUPPORTED_UI_LANGUAGES, localize_english, localize_label, ui_text_choice, ui_translations
 from war3_new_equipment_catalog import EQUIPMENT
@@ -1377,17 +1378,34 @@ class DesktopBridgeApi:
     def search_id_catalog(self, kind: str, query: str = "") -> dict[str, Any]:
         if kind not in ("item", "ability", "unit", "upgrade"):
             raise ValueError('此资料分类不可用，请从单位、物品、技能或科技中重新选择。')
+        language = self.port.value('ui_language')['code']
         matches = search_id_entries(kind, query)
+        if language == 'fr' and query.strip():
+            # French names and descriptions are searched too, in catalog order.
+            needle = query.strip().casefold()
+            found = set(matches)
+            matches = tuple(entry for entry in ID_CATALOG.get(kind, ()) if entry in found
+                            or any(needle in text.casefold() for text in french_entry(kind, entry.rawcode)))
+
+        def row_for(row):
+            name_fr, description_fr = french_entry(kind, row.rawcode) if language == 'fr' else ('', '')
+            if language == 'zh':
+                category, description = row.category_zh, row.description_zh or row.description_en
+                source = row.description_source
+            elif language == 'fr':
+                category = FRENCH_CATEGORIES.get(row.category_en, row.category_en)
+                description = description_fr or row.description_en or row.description_zh
+                source = FRENCH_CATALOG_SOURCE
+            else:
+                category, description = row.category_en, row.description_en or row.description_zh
+                source = 'Warcraft III 3.0.1.24371 base game data'
+            return {"rawcode": row.rawcode, "name_zh": row.name_zh, "name_en": row.name_en, "name_fr": name_fr,
+                    "category": category, "description": description, "descriptionSource": source,
+                    "descriptionPartial": row.description_partial,
+                    **({"maxLevel": upgrade_max_level(row)} if kind == "upgrade" else {})}
+
         # Limit matches to 200 for fast serialization
-        rows = [
-            {"rawcode": row.rawcode, "name_zh": row.name_zh, "name_en": row.name_en,
-             "category": row.category_en if self.port.value('ui_language')['code']!='zh' else row.category_zh,
-             "description": (row.description_en or row.description_zh) if self.port.value('ui_language')['code']!='zh' else (row.description_zh or row.description_en),
-             "descriptionSource": ui_text_choice(self.port.value('ui_language')['code'], row.description_source, 'Warcraft III 3.0.1.24371 base game data'),
-             "descriptionPartial": row.description_partial,
-             **({"maxLevel": upgrade_max_level(row)} if kind == "upgrade" else {})}
-            for row in matches[:200]
-        ]
+        rows = [row_for(row) for row in matches[:200]]
         return {
             "kind": kind,
             "totalCount": CATALOG_COUNTS.get(kind, 0),

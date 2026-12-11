@@ -15,7 +15,7 @@ const fr: Record<string, string> = {
   '匹配 {match} / 收录 {total}': '{match} sur {total}',
   '只列出前 {n} 条，请缩小搜索范围': 'seuls les {n} premiers sont listés\u00a0; affinez la recherche',
   '搜索目录': 'Rechercher dans le catalogue',
-  '代码、中文名、英文名、分类或效果': 'Code, nom chinois ou anglais, catégorie ou effet',
+  '代码、中文名、英文名、分类或效果': 'Code, nom français, anglais ou chinois, catégorie ou effet',
   '切换到物品目录。': 'Afficher le catalogue des objets.',
   '切换到技能目录。': 'Afficher le catalogue des compétences.',
   '切换到单位目录。': 'Afficher le catalogue des unités.',
