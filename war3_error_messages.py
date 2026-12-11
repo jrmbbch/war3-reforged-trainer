@@ -286,9 +286,20 @@ def _dispatch_reason(report):
     return None
 
 
-def _fallback_reason(chain, operation, report):
-    """Keep a concrete exception or observed phase when no game code is available."""
-    from war3_ui_i18n import translate_ui_text
+def _technical_tail(text):
+    """Cut a message before its technical details (codes, addresses, raw data) and final punctuation."""
+    text = re.split(r"""(?:error=|engine24268=|0x[0-9a-fA-F]+|\{\s*["'])""", text, maxsplit=1)[0]
+    return text.rstrip('。.:：;； ,\u00a0')
+
+
+def _fallback_reason(chain, operation, report, language='en'):
+    """Keep a concrete exception or observed phase when no game code is available.
+
+    The second text of the pair is French when the interface is French, English otherwise:
+    a message translated with a numbered template has no fixed English text for the French
+    table to look up.
+    """
+    from war3_ui_i18n import translate_error_message
 
     for error in chain:
         winerror=getattr(error,'winerror',None)
@@ -330,12 +341,13 @@ def _fallback_reason(chain, operation, report):
         raw = str(error).split('; engine24268=',1)[0].split('\n',1)[0]
         raw = re.sub(r'[（(]ATal\+0x[0-9a-fA-F]+[）)]','',raw)
         raw = re.sub(r'^[A-Za-z][A-Za-z0-9 /_-]*:\s*(?=[\u4e00-\u9fff])','',raw)
-        raw = raw.split('；失败详情：',1)[0]
-        raw = re.split(r"""(?:error=|engine24268=|0x[0-9a-fA-F]+|\{\s*["'])""",raw,maxsplit=1)[0].rstrip('。.:：;； ,')
+        line = raw.split('；失败详情：',1)[0]
+        raw = _technical_tail(line)
         if raw.lower() in _GENERIC_MESSAGES or not 0 < len(raw) <= 240:
             continue
         if re.search('[\u4e00-\u9fff]',raw):
-            return 'validation', (raw+'。', translate_ui_text(raw+'。','en')), True
+            translated = _technical_tail(translate_error_message(line, 'fr' if language == 'fr' else 'en'))
+            return 'validation', (raw+'。', translated+'.' if translated else ''), True
 
     if report.get('ok') is True:
         return 'after_success', ('游戏操作已经通过核对，但保存本次操作的诊断记录时出错。请先查看当前结果。',
@@ -576,7 +588,7 @@ def _describe_error(exc, language='zh', *, operation=''):
                 f'The game returned failure code {code} while running “{operation_name(operation,"en")}” without a more specific result. Read the current state first.')
         category='unmapped_status'
     if reason is None:
-        category,reason,confirmed=_fallback_reason(chain,operation,report)
+        category,reason,confirmed=_fallback_reason(chain,operation,report,language)
     recovered=business.get('session_continuable') is True
     if recovered and business.get('no_write_rejection'):
         suffix=('本步在写入前停止，执行通道已清理；之前已完成的操作保留。','This step stopped before writing and the channel was cleaned up. Previously completed operations are retained.')
