@@ -48,6 +48,11 @@ export function t(text: string): string {
   return translate(text, status.language, translations)
 }
 
+/** A heading in sentence case: categories such as « héros » are lower-case words in the tables. */
+export function heading(text: string): string {
+  return text.charAt(0).toLocaleUpperCase() + text.slice(1)
+}
+
 /** Put values into a translated template, e.g. fill(t(template), { n: 3 }); each language keeps its own word order. */
 export function fill(template: string, vars: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m))

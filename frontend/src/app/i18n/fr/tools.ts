@@ -4,7 +4,7 @@ const fr: Record<string, string> = {
   '把经典版火龙修改器（HKE 1.25B）的功能写进地图或战役副本。处理完可以关掉修改器，在游戏里用菜单或命令独立操作。原文件保留，不需要启动游戏。':
     'Écrire le trainer Huolong classique (HKE 1.25B) dans une copie d’une carte ou d’une campagne. Ensuite, le trainer peut être fermé\u00a0: utilisez ses menus et commandes dans le jeu. L’original est conservé et le jeu n’a pas besoin d’être lancé.',
   '支持本地单人 JASS 地图和战役，暂不支持 Lua。3.0 背包继续用本修改器的专用功能，脚本不接管背包和扩展装备。':
-    'Fonctionne avec les cartes et campagnes JASS locales en solo\u00a0; Lua n’est pas encore pris en charge. Le sac à dos 3.0 continue d’utiliser les fonctions propres à ce trainer\u00a0; le script ne prend en charge ni le sac à dos ni l’équipement étendu.',
+    'Fonctionne avec les cartes et campagnes JASS locales en solo\u00a0; Lua n’est pas encore pris en charge. Le sac à dos 3.0 continue d’utiliser les fonctions propres à ce trainer\u00a0; le script ne prend en charge ni le sac à dos ni l’équipement 3.0.',
   '游戏内激活方法': 'Activation dans le jeu',
   '进入副本后依次按': 'Dans la copie, appuyez sur',
   '激活': 'pour activer',

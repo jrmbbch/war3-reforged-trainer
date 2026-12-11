@@ -8,7 +8,7 @@ import { unitLockId, useLocks } from '../../state/locks'
 import { num } from '../../state/resources'
 import { useSystem } from '../../state/system'
 import { rawcodeOf, useUnit } from '../../state/unit'
-import { pickName, useT } from '../../i18n'
+import { heading, pickName, useT } from '../../i18n'
 import { FieldTable, type FieldRow } from '../common/FieldTable'
 import { Status, usePending } from '../common/Layout'
 import s from './UnitPage.module.css'
@@ -134,7 +134,7 @@ export default function UnitPage() {
             value={category}
             onChange={setCategory}
             className={s.pills}
-            options={categories.map(c => ({ value: c, label: t(c), count: c === '全部' ? fields.length : fields.filter(f => f.category === c).length }))}
+            options={categories.map(c => ({ value: c, label: heading(t(c)), count: c === '全部' ? fields.length : fields.filter(f => f.category === c).length }))}
           />
           <TextField variant="search" aria-label={t('搜索字段')} placeholder={t('搜字段名、数值、地址或说明')} value={query} onChange={e => setQuery(e.target.value)} className={s.search} />
         </div>

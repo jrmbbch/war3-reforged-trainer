@@ -1964,13 +1964,28 @@ _EN_TRANSLATIONS.update(
         '经典物品栏': 'Classic inventory',
         '扩展背包／装备／天赋': 'Expanded bag / equipment / talents',
         '扩展背包': 'Expanded bag',
-        '装备栏': 'Equipment slots',
+        '装备栏': 'Equipment slot',
         '保存物品栏': 'Saved inventory',
         '当前英雄': 'Current hero',
         '戒指 2': 'Ring 2',
         '力量': 'Strength',
         '敏捷': 'Agility',
         '智力': 'Intelligence',
+        '加速/恢复游戏': 'Speed up / restore game speed',
+        '生命值恢复': 'Health regeneration',
+        '法力恢复': 'Mana regeneration',
+        '实际攻速': 'Effective attack speed',
+        '暴击伤害%': 'Critical damage %',
+        '法术暴击伤害%': 'Spell critical damage %',
+        # Unit field categories
+        '战斗': 'Combat',
+        '外观': 'Art',
+        '文本': 'Text',
+        '路径': 'Path',
+        '音效': 'Sound',
+        '其他': 'Other',
+        '攻击 1': 'Attack 1',
+        '攻击 2': 'Attack 2',
     }
 )
 
@@ -2067,17 +2082,35 @@ _LABEL_PATTERNS = (
          "数据vtable": ("Ability {0} data vtable", "Vtable de données de la compétence {0}"),
      }),
     (re.compile(r"^能力(\d+)(等级| rawcode|效果类|数据vtable|数据缓存)$"),
-     {"等级": ("Ability {0} level", "Niveau de la capacité {0}"),
-      " rawcode": ("Ability {0} rawcode", "Rawcode de la capacité {0}"),
-      "效果类": ("Ability {0} effect class", "Classe d’effet de la capacité {0}"),
-      "数据vtable": ("Ability {0} data vtable", "Vtable de données de la capacité {0}"),
-      "数据缓存": ("Ability {0} data cache", "Cache de données de la capacité {0}")}),
+     {"等级": ("Ability instance {0} level", "Niveau de l’instance de compétence {0}"),
+      " rawcode": ("Ability instance {0} rawcode", "Rawcode de l’instance de compétence {0}"),
+      "效果类": ("Ability instance {0} effect class", "Classe d’effet de l’instance de compétence {0}"),
+      "数据vtable": ("Ability instance {0} data vtable", "Vtable de données de l’instance de compétence {0}"),
+      "数据缓存": ("Ability instance {0} data cache", "Cache de données de l’instance de compétence {0}")}),
     (re.compile(r"^物品槽(\d+)(数量|)$"),
      {"": ("Item slot {0}", "Emplacement d’objet {0}"),
       "数量": ("Item slot {0} count", "Nombre dans l’emplacement d’objet {0}")}),
 )
 # « 攻击1倍率/骰面 »: weapon number followed by a field name of the translation table.
 _ATTACK_LABEL = re.compile(r"^攻击 ?(\d+)(.+)$")
+
+
+def _numbered_label(part: str, language: str, table: dict[str, str]) -> str | None:
+    """Translate a numbered field name (« 技能1名称 », « 攻击1范围 », « 物品槽2数量 »), or None."""
+
+    for pattern, names in _LABEL_PATTERNS:
+        match = pattern.match(part)
+        if match:
+            english, french = names[match[2]]
+            return (french if language == "fr" else english).format(match[1])
+    match = _ATTACK_LABEL.match(part)
+    if match and match[2].strip(" -") in table:
+        field = match[2].strip(" -")
+        # « 范围 » alone reads as a scope elsewhere; on a weapon it is the attack range.
+        name = ("Portée" if language == "fr" else "Range") if field == "范围" else table[field]
+        name = name[:1].upper() + name[1:]
+        return f"Attaque {match[1]} – {name}" if language == "fr" else f"Attack {match[1]} – {name}"
+    return None
 
 
 def localize_label(text: object, language: str) -> str:
@@ -2096,15 +2129,9 @@ def localize_label(text: object, language: str) -> str:
     def segment(part: str) -> str:
         if part in table:
             return table[part]
-        for pattern, names in _LABEL_PATTERNS:
-            match = pattern.match(part)
-            if match:
-                english, french = names[match[2]]
-                return (french if language == "fr" else english).format(match[1])
-        match = _ATTACK_LABEL.match(part)
-        if match and match[2].strip(" -") in table:
-            name = table[match[2].strip(" -")]
-            return f"Attaque {match[1]} – {name}" if language == "fr" else f"Attack {match[1]} {name}"
+        numbered = _numbered_label(part, language, table)
+        if numbered is not None:
+            return numbered
         if " " in part:
             head, rest = part.split(" ", 1)
             if head in table:
@@ -2131,6 +2158,10 @@ def translate_ui_text(text: object, language: str) -> str:
     exact = table.get(source)
     if exact is not None:
         return exact
+    # Numbered field names would otherwise be glued word by word (« Compétence1Nom »).
+    numbered = _numbered_label(source, language, table)
+    if numbered is not None:
+        return numbered
     translated = source
     for chinese, english in replacements:
         if chinese in translated:

@@ -89,6 +89,9 @@ const fr: Record<string, string> = {
   '立刻把所有锁定值写进游戏一次，不等定时写入。': 'Écrire une fois, maintenant, chaque valeur verrouillée dans le jeu.',
   '修改器会定时把这些值写回游戏。解冻后不再守护，游戏里的数值会照常变化。': 'Le trainer réécrit sans cesse ces valeurs dans le jeu. Une fois libérées, elles évoluent de nouveau normalement.',
   '还没有锁定任何值。在“选中单位”或“玩家资源”里点锁定按钮添加。': 'Rien n’est verrouillé. Utilisez les boutons de verrou de l’unité sélectionnée ou des ressources.',
+  // Resource group sources reported by the backend
+  '3.0 indexed player properties': 'Propriétés de joueur indexées (3.0)',
+  'persistent native player state': 'État natif persistant du joueur',
 }
 
 export default fr
