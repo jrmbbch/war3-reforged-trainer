@@ -230,7 +230,7 @@ class DesktopBridgeApi:
         cache = _failure_cache.get()
         payload = cache[id(exc)][1] if cache is not None and id(exc) in cache else None
         if payload:return payload
-        from war3_error_messages import _chain, describe_error, format_error, operation_name
+        from war3_error_messages import _chain, describe_error, format_error, localized_details, operation_name
         operation = getattr(self, '_active_api_operation', operation) if operation=='desktop_action' else operation
         language=self.port.value('ui_language')['code']
         path=next((entry.diagnostic_log_path for entry in _chain(exc)
@@ -250,14 +250,17 @@ class DesktopBridgeApi:
             active_entry=='extension_equipment_action' and operation.startswith(('save_','restore_'))
         )):
             name = action_title
-        title=getattr(exc,'user_title',None) or (f'{name}\u00a0: opération non terminée' if language=='fr' else
+        from war3_ui_i18n import translate_detail_label
+        user_title=getattr(exc,'user_title',None)
+        title=(user_title and translate_detail_label(user_title,language)) or (f'{name}\u00a0: opération non terminée' if language=='fr' else
             f'Could not {name[0].lower()+name[1:]}' if language=='en' else f'{name}未完成')
         if operation.startswith('elephant:hotkey:'):
             spec = self.port.value('hotkey_specs_by_name').get(operation.rsplit(':',1)[-1])
             if spec and not getattr(exc,'user_title',None):
                 title = ui_text_choice(language, '快捷键操作未完成', 'Hotkey action did not complete') + f' · {spec.label}'
         message=format_error(exc,language,diagnosis=diagnosis)
-        notice=self.port.publish_error(message,title=title,log_path=path or '',details=getattr(exc,'user_details',None),
+        details=localized_details(getattr(exc,'user_details',None),language)
+        notice=self.port.publish_error(message,title=title,log_path=path or '',details=details,
             diagnosis={**diagnosis,'logSaveFailed':bool(getattr(exc,'log_write_error',None) and not path)},
             context='map_catalog' if operation=='map_object_catalog' else '')
         payload=dict(success=False,error=message,logPath=notice['logPath'],notificationId=notice['id'],notice=notice)

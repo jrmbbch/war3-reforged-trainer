@@ -391,6 +391,37 @@ def _localized_diagnosis(exc, language, operation):
     return diagnosis
 
 
+def localized_details(details, language):
+    """Error dialog detail rows in the interface language.
+
+    The scope and file of a row are labels: only known ones are translated, so map, file and
+    unit names stay as they are. Messages and impacts are translated line by line; one written
+    in English is given its French version in a French interface.
+    """
+    from war3_ui_i18n import translate_detail_label, translate_ui_text
+
+    if language=='zh' or not details:
+        return details
+
+    def text(value):
+        value='' if value is None else str(value)
+        if re.search('[\u4e00-\u9fff]',value):
+            return translate_ui_text(value,language)
+        return localize_english(value,language)
+
+    rows=[]
+    for row in details:
+        row=dict(row)
+        for key in ('scope','file'):
+            if key in row:
+                row[key]=translate_detail_label(row[key],language)
+        for key in ('message','impact'):
+            if row.get(key):
+                row[key]=text(row[key])
+        rows.append(row)
+    return rows
+
+
 def localized_reason(entry, language):
     """The reason of a kept failure (a describe_error result or a skip row) in the interface language.
 

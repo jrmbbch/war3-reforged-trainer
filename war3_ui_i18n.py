@@ -2608,6 +2608,62 @@ _EN_ERROR_TEMPLATES = {
     '读取 {0} 失败：{1}': 'Reading {0} failed: {1}',
 }
 
+# Titles and detail rows of the error dialogs (see localized_details in war3_error_messages.py).
+_EN_TRANSLATIONS.update({
+    '这件物品未执行修改': 'This item was not changed',
+    '背包已添加，日志记录有问题': 'Backpack added, but the log could not be fully written',
+    '套装位置已恢复，部分结果需要检查': 'Loadout slots restored; some results need checking',
+    '天赋已部分处理': 'Talents partly processed',
+    '部分全局快捷键无法启用': 'Some global hotkeys could not be enabled',
+    '全局快捷键注册失败': 'Global hotkey registration failed',
+    '装备使用次数': 'Equipment charges',
+    '套装操作': 'Loadout operation',
+    '全局快捷键': 'Global hotkeys',
+    '补齐背包定义': 'Add backpack definitions',
+    '批量读取有单位未读完整': 'Some units were not fully read',
+    '存档列表只读取了部分内容': 'The save list was only partly read',
+    '当前英雄资料只读取了部分内容': 'The current hero data was only partly read',
+    '快捷键选项已保存，注册未完成': 'Hotkey options saved; registration did not finish',
+    '读取存档目录': 'Save folder scan',
+    '后续字段未执行': 'Remaining fields not processed',
+    '目录读取完成，部分字段需要注意': 'Catalog read; some fields need attention',
+    '地图功能脚本未能完成': 'The map feature script did not finish',
+    '地图功能脚本': 'Map feature script',
+    '脚本语法或接口检查未通过。': 'The script failed the syntax or interface check.',
+    '技能效果': 'Ability effects',
+    '中止步骤': 'Stopped step',
+    '辅助菜单目录': 'Helper menu catalog',
+    '该章节目录使用自带基础资料；火龙脚本继续注入，原物编保持不变。': 'This chapter catalog uses its own base data; the Fire Dragon script is still injected and the original object data is unchanged.',
+    '未输出最终副本，原文件可继续使用。': 'No final copy was written; the original file can still be used.',
+    '辅助对象目录': 'Helper object catalog',
+    '已继续注入火龙；目录使用自带基础资料，原图对象文件不作修改。': 'Fire Dragon was still injected; the catalog uses its own base data and the original map object files are not modified.',
+    '语法不符合 JASS 规则。': 'The syntax does not follow JASS rules.',
+    '名称与已有声明或保留类型重复。': 'The name duplicates an existing declaration or reserved type.',
+    '未通过参数类型、返回值或语法检查，详细记录见日志。': 'Failed the parameter type, return value or syntax check; see the log for details.',
+    '脚本没有通过语法或类型检查，详细记录见日志。': 'The script failed the syntax or type check; see the log for details.',
+    '普通金矿': 'Gold mine',
+    '闹鬼金矿': 'Haunted gold mine',
+    '缠绕金矿': 'Entangled gold mine',
+    '自定义金矿': 'Custom gold mine',
+})
+_EN_ERROR_TEMPLATES.update({
+    '{0}有技能未添加': '{0}: some abilities were not added',
+    '{0}部分完成': '{0} partly completed',
+    '目标组 {0}': 'Target group {0}',
+    '第 {0} 个单位': 'Unit {0}',
+    '方案保存 {0}，游戏中读到 {1}。': 'The plan saved {0}; the game reads {1}.',
+    '第 {0} 个跳过的目标': 'Skipped target {0}',
+    '第 {0} 个选中单位': 'Selected unit {0}',
+    '{0}（{1} 项）': '{0} ({1} entries)',
+    '施加技能效果在 {0} 中止': 'Applying ability effects stopped at {0}',
+    '文字编号 {0} 没有有效内容；已保留原编号。': 'Text ID {0} has no valid content; the original ID was kept.',
+    '第 {0} 行：{1}': 'Line {0}: {1}',
+    '调用了未声明函数 {0}，可能依赖其他游戏接口或插件。': 'Calls the undeclared function {0}, which may depend on other game interfaces or plugins.',
+    '使用了未声明变量 {0}。': 'Uses the undeclared variable {0}.',
+    '{0}：脚本语法或接口检查未通过，原文件已保留。': '{0}: The script failed the syntax or interface check; the original file was kept.',
+    '完整检查记录：{0}': 'Full check log: {0}',
+})
+
 _EN_REPLACEMENTS = tuple(
     sorted(_EN_TRANSLATIONS.items(), key=lambda item: len(item[0]), reverse=True)
 )
@@ -2626,6 +2682,7 @@ def _compile_error_templates(templates: dict[str, str]) -> tuple:
     Each numbered field matches the shortest text up to the next fixed part; a field at the
     end takes the rest of the message. A template ending with fixed text matches the start of a
     longer message, whose remainder is translated separately (messages built by concatenation).
+    Fields stay on one line, so a multi-line text is translated line by line instead.
     """
 
     compiled = []
@@ -2638,7 +2695,7 @@ def _compile_error_templates(templates: dict[str, str]) -> tuple:
             pattern += ("(.*)" if last else "(.*?)") + re.escape(literal)
         if literals[-1]:
             pattern += "(?P<rest>.*)"
-        compiled.append((re.compile(pattern + r"\Z", re.S), fields, translated, len("".join(literals))))
+        compiled.append((re.compile(pattern + r"\Z"), fields, translated, len("".join(literals))))
     compiled.sort(key=lambda entry: entry[3], reverse=True)
     return tuple(entry[:3] for entry in compiled)
 
@@ -2811,7 +2868,8 @@ def _translate_error_template(source: str, language: str) -> str | None:
     """Translate a message raised with an f-string, or return None when no template matches.
 
     Field values that contain Chinese (a label, a nested exception message) are translated in
-    turn; numbers, codes and addresses are kept as they are.
+    turn; numbers, codes and addresses are kept as they are. A value that would still mix
+    Chinese and translated words is translated by known label segments only.
     """
 
     if not _CJK.search(source):
@@ -2823,11 +2881,31 @@ def _translate_error_template(source: str, language: str) -> str | None:
         values = {}
         for group, number in enumerate(fields, start=1):
             value = match.group(group)
-            values[number] = translate_ui_text(value, language) if _CJK.search(value) else value
+            if _CJK.search(value):
+                translated_value = translate_ui_text(value, language)
+                value = localize_label(value, language) if _CJK.search(translated_value) else translated_value
+            values[number] = value
         text = _TEMPLATE_FIELD.sub(lambda field: values[int(field[1])], translated)
         rest = match.groupdict().get("rest")
         return text + translate_ui_text(rest, language) if rest else text
     return None
+
+
+def translate_detail_label(text: object, language: str) -> str:
+    """Translate a short label of an error dialog: a title, or the target of a detail row.
+
+    Only whole entries, templates and known label segments are translated, so a map, file or
+    unit name stored in Chinese is kept as it is rather than translated word by word.
+    """
+
+    source = "" if text is None else str(text)
+    if language not in ("en", "fr") or not _CJK.search(source):
+        return source
+    table = ui_translations(language)
+    if source in table:
+        return table[source]
+    templated = _translate_error_template(source, language)
+    return templated if templated is not None else localize_label(source, language)
 
 
 def translate_error_message(text: object, language: str) -> str:
@@ -2875,6 +2953,8 @@ def translate_ui_text(text: object, language: str) -> str:
     templated = _translate_error_template(source, language)
     if templated is not None:
         return templated
+    if "\n" in source:
+        return "\n".join(translate_ui_text(line, language) for line in source.split("\n"))
     # « 单位字段：操作失败（7） »: a known lead-in followed by another message translated whole.
     for prefix in (_FR_LEAD_INS if language == "fr" else _EN_LEAD_INS):
         rest = source[len(prefix):]

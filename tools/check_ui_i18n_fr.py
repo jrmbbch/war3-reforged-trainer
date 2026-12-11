@@ -5,10 +5,11 @@ Run with the project's Python from the repository root:
     python tools/check_ui_i18n_fr.py
 
 Exits with status 1 and lists the Chinese source texts that have English but no French, the
-French entries whose placeholders differ from the English text, and the Chinese exception
-messages raised in war3_*.py and war3_services/*.py that error dialogs cannot translate whole:
-a fixed message needs an exact entry in English and in French, a message built with an f-string
-needs a template (its fields numbered {0}, {1}… in order of appearance).
+French entries whose placeholders differ from the English text, and the Chinese texts of
+war3_*.py and war3_services/*.py that error dialogs cannot translate whole: exception messages,
+dialog titles (user_title, title=) and the scope, file, message and impact of detail rows
+(dict(scope=…)). A fixed text needs an exact entry in English and in French, a text built with
+an f-string needs a template (its fields numbered {0}, {1}… in order of appearance).
 """
 import ast
 import re
@@ -37,8 +38,41 @@ def _template_key(node: ast.JoinedStr) -> str:
     return "".join(parts)
 
 
+DETAIL_KEYS = {"scope", "file", "message", "impact"}
+
+
+def _dialog_values(node: ast.AST) -> list[ast.AST]:
+    """Expressions shown as an error dialog title or detail row, or none for another node."""
+
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "dict":
+        names = {keyword.arg for keyword in node.keywords}
+        if "scope" in names and names & {"file", "message"}:
+            return [keyword.value for keyword in node.keywords if keyword.arg in DETAIL_KEYS]
+    if isinstance(node, ast.Assign) and any(
+            isinstance(target, ast.Attribute) and target.attr == "user_title" for target in node.targets):
+        return [node.value]
+    if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "report_operation_problem":
+        return [keyword.value for keyword in node.keywords if keyword.arg == "title"]
+    return []
+
+
+def _dialog_literals(node: ast.AST) -> list[ast.AST]:
+    """The literal texts a dialog value can show: constants and f-strings, in both branches of a test."""
+
+    if isinstance(node, (ast.Constant, ast.JoinedStr)):
+        return [node]
+    if isinstance(node, ast.IfExp):
+        return _dialog_literals(node.body) + _dialog_literals(node.orelse)
+    if isinstance(node, ast.BoolOp):
+        return [literal for value in node.values for literal in _dialog_literals(value)]
+    if isinstance(node, ast.BinOp):
+        return _dialog_literals(node.left) + _dialog_literals(node.right)
+    return []
+
+
 def raised_messages() -> tuple[dict[str, str], dict[str, str]]:
-    """Chinese literals used in raise statements: fixed texts and f-string templates, with a location."""
+    """Chinese literals of exception messages and error dialog texts: fixed texts and f-string
+    templates, with a location."""
 
     fixed, templates = {}, {}
 
@@ -55,11 +89,16 @@ def raised_messages() -> tuple[dict[str, str], dict[str, str]]:
 
     files = sorted([*ROOT.glob("war3_*.py"), *ROOT.glob("war3_services/*.py")])
     for path in files:
+        if path.name.startswith("war3_ui_i18n"):
+            continue
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         where = path.relative_to(ROOT).as_posix()
         for node in ast.walk(tree):
             if isinstance(node, ast.Raise) and node.exc is not None:
                 visit(node.exc, where)
+            for value in _dialog_values(node):
+                for literal in _dialog_literals(value):
+                    visit(literal, where)
     return fixed, templates
 
 
@@ -81,13 +120,13 @@ def main() -> int:
     ]
     extra += [key for key in fr_templates if key not in en_templates]
     fixed, templates = raised_messages()
-    raised = [(f"Raised message without English ({where})", text) for text, where in fixed.items()
+    raised = [(f"Message without English ({where})", text) for text, where in fixed.items()
               if text not in english]
-    raised += [(f"Raised message without French ({where})", text) for text, where in fixed.items()
+    raised += [(f"Message without French ({where})", text) for text, where in fixed.items()
                if text not in french]
-    raised += [(f"Raised f-string without English template ({where})", key) for key, where in templates.items()
+    raised += [(f"F-string without English template ({where})", key) for key, where in templates.items()
                if key not in en_templates]
-    raised += [(f"Raised f-string without French template ({where})", key) for key, where in templates.items()
+    raised += [(f"F-string without French template ({where})", key) for key, where in templates.items()
                if key not in fr_templates]
     for title, keys in (("Missing French", missing), ("French without English", extra),
                         ("Placeholders differ", mismatched)):
@@ -98,7 +137,7 @@ def main() -> int:
     if missing or extra or mismatched or raised:
         return 1
     print(f"backend French ok ({len(french)} texts, {len(i18n._FR_BY_ENGLISH)} English-keyed texts, "
-          f"{len(fixed)} raised messages, {len(templates)} raised f-string templates)")
+          f"{len(fixed)} error texts, {len(templates)} error templates)")
     return 0
 
 
