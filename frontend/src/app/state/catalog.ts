@@ -15,19 +15,31 @@ interface CatalogNames {
   lookup(kind: Kind, code: string, language: UiLanguage): void
 }
 
+/** Lookups under way, keyed "kind:code:french". */
+const pending = new Set<string>()
+
 /** Display names from the bundled ID catalogue, looked up once per rawcode. */
 export const useCatalogNames = create<CatalogNames>()((set, get) => ({
   names: {},
   lookup(kind, code, language) {
     const key = `${kind}:${code}`
     const known = get().names[key]
-    // French names come only with a French lookup, so an earlier lookup is redone once.
-    if (key in get().names && !(language === 'fr' && known && known.fr === undefined)) return
+    const french = language === 'fr'
+    // French names come only with a French lookup, so a lookup made in another language,
+    // finished or still running, is redone once in French.
+    if (pending.has(`${key}:${french}`)) return
+    if (key in get().names && !(french && known?.fr === undefined)) return
+    pending.add(`${key}:${french}`)
     if (!known) set(st => ({ names: { ...st.names, [key]: null } }))
     void api.searchIdCatalog(kind, code).then(data => {
       const row = data?.rows?.find(r => r.rawcode === code)
-      if (row) set(st => ({ names: { ...st.names, [key]: { zh: row.name_zh, en: row.name_en, ...(language === 'fr' ? { fr: row.name_fr ?? '' } : {}) } } }))
-    }).catch(() => {})
+      if (!row) return
+      set(st => {
+        // A non-French answer arriving last keeps the French name already found.
+        const fr = french ? row.name_fr ?? '' : st.names[key]?.fr
+        return { names: { ...st.names, [key]: { zh: row.name_zh, en: row.name_en, ...(fr === undefined ? {} : { fr }) } } }
+      })
+    }).catch(() => {}).finally(() => pending.delete(`${key}:${french}`))
   },
 }))
 
